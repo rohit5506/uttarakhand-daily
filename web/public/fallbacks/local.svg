@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="800" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#292524"/>
+      <stop offset="100%" stop-color="#18181b"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg)"/>
+  <path d="M0 390L170 220L290 330L460 175L640 335L800 240V500H0V390Z" fill="#44403c" fill-opacity="0.55"/>
+  <path d="M0 430L220 270L380 390L560 245L800 395V500H0V430Z" fill="#3f3f46" fill-opacity="0.45"/>
+  <text x="400" y="210" text-anchor="middle" fill="#fafaf9" font-family="Georgia, serif" font-size="34" font-weight="700" letter-spacing="1">Uttarakhand Daily</text>
+  <text x="400" y="248" text-anchor="middle" fill="#d6d3d1" font-family="system-ui, sans-serif" font-size="14" font-weight="600" letter-spacing="4">LOCAL</text>
+</svg>

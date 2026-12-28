@@ -108,15 +108,45 @@ def _decode_google_news_url(url: str) -> str:
     return url
 
 
-def _resolve_and_extract_image(url: str) -> tuple[str, str | None]:
-    """Decode Google News URL, follow redirects safely, and extract og:image."""
+def _extract_rss_media_image(entry: Any) -> str | None:
+    """Extract fallback image URL from RSS media:content / media:thumbnail."""
+    media_content = entry.get("media_content") or []
+    for item in media_content:
+        if isinstance(item, dict) and _is_valid_image_url(item.get("url")):
+            return str(item["url"]).strip()
+
+    media_thumbnail = entry.get("media_thumbnail") or []
+    for item in media_thumbnail:
+        if isinstance(item, dict) and _is_valid_image_url(item.get("url")):
+            return str(item["url"]).strip()
+
+    for link in entry.get("links") or []:
+        if (
+            isinstance(link, dict)
+            and str(link.get("type") or "").startswith("image/")
+            and _is_valid_image_url(link.get("href"))
+        ):
+            return str(link["href"]).strip()
+
+    return None
+
+
+def _resolve_and_extract_image(
+    url: str,
+    rss_media_image: str | None = None,
+) -> tuple[str, str | None]:
+    """Decode Google News URL, follow redirects safely, and extract thumbnail.
+
+    Priority order: og:image -> twitter:image -> RSS media:content.
+    """
     resolved_url = _decode_google_news_url(url)
     image_url: str | None = None
 
     headers = {
         "User-Agent": _USER_AGENT,
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
         "Accept-Language": "en-IN,en;q=0.9,hi;q=0.8",
+        "Upgrade-Insecure-Requests": "1",
     }
 
     try:
@@ -129,25 +159,26 @@ def _resolve_and_extract_image(url: str) -> tuple[str, str | None]:
             resolved_url = str(response.url)
 
             content_type = response.headers.get("content-type", "")
-            if response.status_code != 200 or "text/html" not in content_type.lower():
-                return resolved_url, None
-
-            soup = BeautifulSoup(response.text[:150_000], "html.parser")
-            selectors = (
-                ("property", "og:image"),
-                ("property", "og:image:url"),
-                ("name", "twitter:image"),
-                ("name", "twitter:image:src"),
-            )
-            for attr, value in selectors:
-                tag = soup.find("meta", attrs={attr: value})
-                if tag and tag.get("content"):
-                    candidate = urljoin(resolved_url, str(tag["content"]).strip())
-                    if _is_valid_image_url(candidate):
-                        image_url = candidate
-                        break
+            if response.status_code == 200 and "text/html" in content_type.lower():
+                soup = BeautifulSoup(response.text[:180_000], "html.parser")
+                selectors = (
+                    ("property", "og:image"),
+                    ("property", "og:image:url"),
+                    ("name", "twitter:image"),
+                    ("name", "twitter:image:src"),
+                )
+                for attr, value in selectors:
+                    tag = soup.find("meta", attrs={attr: value})
+                    if tag and tag.get("content"):
+                        candidate = urljoin(resolved_url, str(tag["content"]).strip())
+                        if _is_valid_image_url(candidate):
+                            image_url = candidate
+                            break
     except (httpx.HTTPError, ValueError) as exc:
         logger.debug("Skipping thumbnail extraction for %s: %s", resolved_url, exc)
+
+    if not image_url and _is_valid_image_url(rss_media_image):
+        image_url = rss_media_image
 
     return resolved_url, image_url
 
@@ -170,7 +201,7 @@ class GoogleNewsRSSSource(NewsSource):
         return "Google News RSS (EN/HI)"
 
     def fetch(self) -> list[RawArticle]:
-        cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=48)
         candidates: list[RawArticle] = []
 
         for feed_cfg in self._feeds:
@@ -207,6 +238,7 @@ class GoogleNewsRSSSource(NewsSource):
                     continue
 
                 snippet = _clean_html(entry.get("summary") or entry.get("description") or "")
+                media_image = _extract_rss_media_image(entry)
                 candidates.append(
                     RawArticle(
                         headline=headline,
@@ -216,6 +248,7 @@ class GoogleNewsRSSSource(NewsSource):
                         image_url=None,
                         original_language=lang,
                         published_at=published_at,
+                        media_image_url=media_image,
                     )
                 )
                 kept += 1
@@ -228,10 +261,14 @@ class GoogleNewsRSSSource(NewsSource):
         return candidates
 
     def _enrich_images(self, articles: list[RawArticle]) -> None:
-        logger.info("Extracting og:image thumbnails for %d candidate articles...", len(articles))
+        logger.info("Extracting thumbnails (og:image -> twitter:image -> media:content) for %d candidates...", len(articles))
         with ThreadPoolExecutor(max_workers=IMAGE_FETCH_WORKERS) as executor:
             future_to_article = {
-                executor.submit(_resolve_and_extract_image, article.original_url): article
+                executor.submit(
+                    _resolve_and_extract_image,
+                    article.original_url,
+                    article.media_image_url,
+                ): article
                 for article in articles
             }
             for future in as_completed(future_to_article):

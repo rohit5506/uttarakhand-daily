@@ -64,6 +64,56 @@ def upsert_articles(records: list[dict[str, Any]]) -> int:
     return count
 
 
+def get_active_developing_articles(limit: int = 30) -> list[dict[str, Any]]:
+    """Return active `developing` stories for follow-up update detection.
+
+    Gracefully returns an empty list if the new columns have not yet been
+    applied in Supabase via `ALTER TABLE`.
+    """
+    try:
+        client = _create_supabase_client()
+        response = (
+            client.table("articles")
+            .select("id,headline,summary,published_at,expires_at")
+            .eq("importance_tier", "developing")
+            .order("published_at", desc=True)
+            .limit(limit)
+            .execute()
+        )
+        return list(response.data or [])
+    except Exception as exc:
+        logger.warning(
+            "Skipping active developing stories lookup (%s). "
+            "Run ALTER TABLE in supabase/schema.sql if not applied yet.",
+            exc,
+        )
+        return []
+
+
+def update_developing_article(
+    article_id: str,
+    *,
+    summary: str,
+    published_at: str,
+    expires_at: str,
+) -> bool:
+    """Refresh summary, published_at, and extend expires_at for a developing story."""
+    try:
+        client = _create_supabase_client()
+        client.table("articles").update(
+            {
+                "summary": summary,
+                "published_at": published_at,
+                "expires_at": expires_at,
+            }
+        ).eq("id", article_id).execute()
+        logger.info("Updated developing story %s (extended expires_at=%s).", article_id, expires_at)
+        return True
+    except Exception as exc:
+        logger.warning("Failed to update developing story %s: %s", article_id, exc)
+        return False
+
+
 def get_existing_job_urls(urls: list[str], limit: int = 500) -> set[str]:
     """Return the subset of `urls` already present in `public.govt_jobs`."""
     if not urls:

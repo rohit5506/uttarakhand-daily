@@ -95,15 +95,37 @@ UTTARAKHAND_DISTRICTS: tuple[str, ...] = (
 
 RSS_FEEDS: tuple[dict[str, str], ...] = (
     {
-        "name": "Google News RSS (EN)",
+        "name": "Google News RSS (Uttarakhand EN)",
         "language": "en",
         "url": "https://news.google.com/rss/search?q=Uttarakhand+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
     },
     {
-        "name": "Google News RSS (HI)",
+        "name": "Google News RSS (Uttarakhand HI)",
         "language": "hi",
         "url": "https://news.google.com/rss/search?q=%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%A4%E0%A4%B0%E0%A4%BE%E0%A4%96%E0%A4%82%E0%A4%A1+when:1d&hl=hi&gl=IN&ceid=IN:hi",
     },
+    {
+        "name": "Google News RSS (Haldwani & Nearby EN)",
+        "language": "en",
+        "url": "https://news.google.com/rss/search?q=Haldwani+OR+Kathgodam+OR+Nainital+OR+Kaladhungi+OR+Bhimtal+OR+Rudrapur+when:2d&hl=en-IN&gl=IN&ceid=IN:en",
+    },
+    {
+        "name": "Google News RSS (Haldwani & Nainital HI)",
+        "language": "hi",
+        "url": "https://news.google.com/rss/search?q=%E0%A4%B9%E0%A4%B2%E0%A5%8D%E0%A4%A6%E0%A5%8D%E0%A4%B5%E0%A4%BE%E0%A4%A8%E0%A5%80+OR+%E0%A4%A8%E0%A5%88%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BE%E0%A4%B2+%E0%A4%B8%E0%A4%AE%E0%A4%BE%E0%A4%9A%E0%A4%BE%E0%A4%B0+when:2d&hl=hi&gl=IN&ceid=IN:hi",
+    },
+)
+
+IMPORTANCE_TIERS: tuple[str, ...] = ("developing", "major", "routine")
+
+HALDWANI_LOCAL_AREAS: tuple[str, ...] = (
+    "Haldwani",
+    "Nainital",
+    "Kathgodam",
+    "Kaladhungi",
+    "Bhimtal",
+    "Ramnagar",
+    "Rudrapur",
 )
 
 GEMINI_MODEL = "gemini-3.5-flash-lite"

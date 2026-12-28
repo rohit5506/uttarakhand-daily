@@ -19,6 +19,7 @@ class RawArticle:
     image_url: str | None
     original_language: Literal["en", "hi"]
     published_at: datetime
+    media_image_url: str | None = None
 
 
 class NewsSource(ABC):

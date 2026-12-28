@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 import json
 import logging
 from typing import Any, Literal
@@ -15,9 +15,12 @@ from backend.config import (
     CATEGORIES,
     GEMINI_BATCH_SIZE,
     GEMINI_MODEL,
+    HALDWANI_LOCAL_AREAS,
+    IMPORTANCE_TIERS,
     JOB_ORGANIZATIONS,
     JOB_UPDATE_TYPES,
     UTTARAKHAND_DISTRICTS,
+    category_to_slug,
     get_gemini_api_key,
 )
 from backend.sources.base import RawArticle
@@ -41,6 +44,27 @@ class ProcessedItem(BaseModel):
             "Haridwar, Rishikesh, Almora, Pithoragarh, etc.), or 'Statewide'."
         )
     )
+    importance_tier: Literal["developing", "major", "routine"] = Field(
+        default="routine",
+        description=(
+            "'developing' for ongoing multi-day major stories, "
+            "'major' for high-impact single-day news, 'routine' for standard daily news."
+        ),
+    )
+    is_local_haldwani: bool = Field(
+        default=False,
+        description=(
+            "True if the story relates to Haldwani, Nainital, Kathgodam, "
+            "Kaladhungi, Bhimtal, Ramnagar, or Rudrapur."
+        ),
+    )
+    updates_developing_id: str | None = Field(
+        default=None,
+        description=(
+            "If this article is a follow-up update to one of the active developing "
+            "stories provided, set this to that story's exact `id`. Otherwise null."
+        ),
+    )
 
 
 class ProcessedBatch(BaseModel):
@@ -51,11 +75,11 @@ class ProcessedBatch(BaseModel):
 
 _SYSTEM_PROMPT = f"""You are the senior news editor for "Uttarakhand Daily", a calm, authoritative regional news portal.
 
-Given a JSON list of candidate Uttarakhand news articles (in English and/or Hindi):
+Given a JSON payload containing `active_developing_stories` and `candidates` (English and/or Hindi):
 1. Deduplicate near-identical stories covering the exact same event across English and Hindi sources. When merging duplicates, prefer the entry with `has_image: true` and the clearest details.
 2. Drop any item that is clearly unrelated to Uttarakhand, promotional spam, or unreadable.
 3. For each kept article, return:
-   - `index`: the exact 0-based `index` from the input list.
+   - `index`: the exact 0-based `index` from the input `candidates` list.
    - `headline`: a crisp, neutral English headline (translate Hindi headlines naturally into English; keep proper nouns accurate).
    - `summary`: exactly 2 concise, factual English sentences summarizing the story without clickbait.
    - `category`: strictly one of {list(CATEGORIES)}.
@@ -65,40 +89,82 @@ Given a JSON list of candidate Uttarakhand news articles (in English and/or Hind
      - Development: infrastructure, roads, railways, energy, education, healthcare projects
      - Local: district-level civic updates, festivals, culture, everyday local events
    - `district`: the primary Uttarakhand district/city from {list(UTTARAKHAND_DISTRICTS)} (or "Statewide" if it spans the state).
+   - `importance_tier`: strictly one of {list(IMPORTANCE_TIERS)}:
+     - `developing`: ongoing/multi-day major stories (major disasters, prolonged weather alerts, strikes, unfolding investigations, big election/policy developments).
+     - `major`: high-impact single-day news (major accidents, cabinet approvals, large infrastructure milestones, significant court rulings).
+     - `routine`: standard daily news.
+   - `is_local_haldwani`: true if the story relates to any of {list(HALDWANI_LOCAL_AREAS)}, otherwise false.
+   - `updates_developing_id`: if this article is clearly a new update to one of `active_developing_stories`, return its exact `id` string (and write an updated 2-sentence summary covering the latest development). Otherwise return null.
 """
 
 
-def _build_batch_payload(batch: list[RawArticle]) -> str:
-    items = [
-        {
-            "index": idx,
-            "headline": article.headline,
-            "snippet": article.summary_snippet[:400],
-            "source_name": article.source_name,
-            "language": article.original_language,
-            "has_image": bool(article.image_url),
-        }
-        for idx, article in enumerate(batch)
-    ]
-    return json.dumps(items, ensure_ascii=False, indent=2)
+def _fallback_image_for_category(category: str) -> str:
+    return f"/fallbacks/{category_to_slug(category)}.svg"
 
 
-def process_articles(raw_articles: list[RawArticle]) -> list[dict[str, Any]]:
-    """Process raw articles in batches using `gemini-2.5-flash`."""
+def _compute_expires_at(published_at: Any, importance_tier: str) -> str:
+    lifetime = timedelta(days=7) if importance_tier in ("developing", "major") else timedelta(hours=48)
+    return (published_at + lifetime).isoformat()
+
+
+def _build_batch_payload(
+    batch: list[RawArticle],
+    active_developing: list[dict[str, Any]],
+) -> str:
+    payload = {
+        "active_developing_stories": [
+            {
+                "id": str(story.get("id") or ""),
+                "headline": str(story.get("headline") or ""),
+                "summary": str(story.get("summary") or "")[:240],
+            }
+            for story in active_developing
+            if story.get("id")
+        ],
+        "candidates": [
+            {
+                "index": idx,
+                "headline": article.headline,
+                "snippet": article.summary_snippet[:400],
+                "source_name": article.source_name,
+                "language": article.original_language,
+                "has_image": bool(article.image_url),
+            }
+            for idx, article in enumerate(batch)
+        ],
+    }
+    return json.dumps(payload, ensure_ascii=False, indent=2)
+
+
+def process_articles(
+    raw_articles: list[RawArticle],
+    active_developing: list[dict[str, Any]] | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Process raw articles in batches using `gemini-3.5-flash-lite`.
+
+    Returns `(new_articles, developing_updates)`.
+    """
     if not raw_articles:
-        return []
+        return [], []
 
     api_key = get_gemini_api_key()
     if not api_key:
         raise RuntimeError("Missing GEMINI_API_KEY in environment.")
 
+    active_list = active_developing or []
+    valid_developing_ids = {
+        str(story["id"]) for story in active_list if story.get("id")
+    }
+
     client = genai.Client(api_key=api_key)
     processed_records: list[dict[str, Any]] = []
+    developing_updates: list[dict[str, Any]] = []
     seen_urls: set[str] = set()
+    seen_developing_updates: set[str] = set()
 
     for start in range(0, len(raw_articles), GEMINI_BATCH_SIZE):
         batch = raw_articles[start : start + GEMINI_BATCH_SIZE]
-        prompt = _build_batch_payload(batch)
+        prompt = _build_batch_payload(batch, active_list)
 
         try:
             response = client.models.generate_content(
@@ -123,10 +189,36 @@ def process_articles(raw_articles: list[RawArticle]) -> list[dict[str, Any]]:
                 continue
 
             raw = batch[item.index]
+            tier = (
+                item.importance_tier
+                if item.importance_tier in IMPORTANCE_TIERS
+                else "routine"
+            )
+            expires_at = _compute_expires_at(raw.published_at, tier)
+
+            # Follow-up update to an existing developing story
+            update_id = (item.updates_developing_id or "").strip()
+            if (
+                update_id
+                and update_id in valid_developing_ids
+                and update_id not in seen_developing_updates
+            ):
+                seen_developing_updates.add(update_id)
+                developing_updates.append(
+                    {
+                        "id": update_id,
+                        "summary": item.summary.strip(),
+                        "published_at": raw.published_at.isoformat(),
+                        "expires_at": (raw.published_at + timedelta(days=7)).isoformat(),
+                    }
+                )
+                continue
+
             if raw.original_url in seen_urls:
                 continue
             seen_urls.add(raw.original_url)
 
+            image_url = raw.image_url or _fallback_image_for_category(item.category)
             processed_records.append(
                 {
                     "headline": item.headline.strip(),
@@ -135,18 +227,22 @@ def process_articles(raw_articles: list[RawArticle]) -> list[dict[str, Any]]:
                     "district": (item.district or "Statewide").strip() or "Statewide",
                     "source_name": raw.source_name,
                     "original_url": raw.original_url,
-                    "image_url": raw.image_url,
+                    "image_url": image_url,
                     "original_language": raw.original_language,
+                    "importance_tier": tier,
+                    "is_local_haldwani": bool(item.is_local_haldwani),
+                    "expires_at": expires_at,
                     "published_at": raw.published_at.isoformat(),
                 }
             )
 
     logger.info(
-        "Gemini processed %d raw candidates into %d unique articles.",
+        "Gemini processed %d raw candidates into %d new articles and %d developing updates.",
         len(raw_articles),
         len(processed_records),
+        len(developing_updates),
     )
-    return processed_records
+    return processed_records, developing_updates
 
 
 class ProcessedJobItem(BaseModel):

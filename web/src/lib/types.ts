@@ -9,6 +9,8 @@ export const CATEGORIES = [
 export type ArticleCategory = (typeof CATEGORIES)[number];
 export type CategoryFilter = "All" | ArticleCategory;
 
+export type ImportanceTier = "developing" | "major" | "routine";
+
 export interface Article {
   id: string;
   headline: string;
@@ -19,6 +21,9 @@ export interface Article {
   original_url: string;
   image_url: string | null;
   original_language: "en" | "hi";
+  importance_tier?: ImportanceTier;
+  is_local_haldwani?: boolean;
+  expires_at?: string | null;
   published_at: string;
   created_at: string;
 }

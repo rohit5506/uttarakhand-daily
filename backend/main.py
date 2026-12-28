@@ -16,8 +16,10 @@ import sys
 
 from backend.cache import invalidate_feed_cache, invalidate_jobs_cache
 from backend.db import (
+    get_active_developing_articles,
     get_existing_job_urls,
     get_existing_urls,
+    update_developing_article,
     upsert_articles,
     upsert_jobs,
 )
@@ -61,32 +63,57 @@ def run_ingestion(*, dry_run: bool = False, skip_images: bool = False) -> int:
     if not dry_run:
         existing_urls = get_existing_urls([a.original_url for a in raw_articles])
         new_candidates = [a for a in raw_articles if a.original_url not in existing_urls]
+        active_developing = get_active_developing_articles()
         logger.info(
-            "Filtered out %d existing URLs; %d new news candidates remain.",
+            "Filtered out %d existing URLs; %d new news candidates remain (%d active developing stories).",
             len(existing_urls),
             len(new_candidates),
+            len(active_developing),
         )
     else:
         new_candidates = raw_articles
+        active_developing = []
 
     if not new_candidates:
         logger.info("All fetched articles are already in Supabase; skipping Gemini call.")
         return 0
 
-    processed = process_articles(new_candidates)
-    if not processed:
+    processed, developing_updates = process_articles(
+        new_candidates,
+        active_developing=active_developing,
+    )
+    if not processed and not developing_updates:
         logger.info("No articles remained after Gemini processing.")
         return 0
 
     if dry_run:
-        print(json.dumps({"articles": processed}, ensure_ascii=False, indent=2))
+        print(
+            json.dumps(
+                {
+                    "articles": processed,
+                    "developing_updates": developing_updates,
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
         return len(processed)
 
+    updated_developing_count = 0
+    for upd in developing_updates:
+        if update_developing_article(
+            upd["id"],
+            summary=upd["summary"],
+            published_at=upd["published_at"],
+            expires_at=upd["expires_at"],
+        ):
+            updated_developing_count += 1
+
     upserted_count = upsert_articles(processed)
-    if upserted_count > 0:
+    if upserted_count > 0 or updated_developing_count > 0:
         invalidate_feed_cache()
 
-    return upserted_count
+    return upserted_count + updated_developing_count
 
 
 def run_jobs_ingestion(*, dry_run: bool = False) -> int:

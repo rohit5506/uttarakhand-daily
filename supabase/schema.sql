@@ -15,9 +15,35 @@ CREATE TABLE IF NOT EXISTS public.articles (
     original_url TEXT NOT NULL UNIQUE,
     image_url TEXT,
     original_language TEXT NOT NULL CHECK (original_language IN ('en', 'hi')),
+    importance_tier TEXT NOT NULL DEFAULT 'routine' CHECK (
+        importance_tier IN ('developing', 'major', 'routine')
+    ),
+    is_local_haldwani BOOLEAN NOT NULL DEFAULT false,
+    expires_at TIMESTAMPTZ,
     published_at TIMESTAMPTZ NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Migration helper for existing databases
+ALTER TABLE public.articles
+    ADD COLUMN IF NOT EXISTS importance_tier TEXT NOT NULL DEFAULT 'routine';
+ALTER TABLE public.articles
+    ADD COLUMN IF NOT EXISTS is_local_haldwani BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE public.articles
+    ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint
+        WHERE conname = 'articles_importance_tier_check'
+    ) THEN
+        ALTER TABLE public.articles
+            ADD CONSTRAINT articles_importance_tier_check
+            CHECK (importance_tier IN ('developing', 'major', 'routine'));
+    END IF;
+END $$;
 
 -- Indexes for fast latest feed ordering and filtering
 CREATE INDEX IF NOT EXISTS idx_articles_published_at_desc
@@ -28,6 +54,13 @@ CREATE INDEX IF NOT EXISTS idx_articles_category
 
 CREATE INDEX IF NOT EXISTS idx_articles_district
     ON public.articles (district);
+
+CREATE INDEX IF NOT EXISTS idx_articles_expires_at
+    ON public.articles (expires_at);
+
+CREATE INDEX IF NOT EXISTS idx_articles_is_local_haldwani
+    ON public.articles (is_local_haldwani)
+    WHERE is_local_haldwani = true;
 
 -- Row Level Security: public read-only, writes restricted to service_role
 ALTER TABLE public.articles ENABLE ROW LEVEL SECURITY;
