@@ -1,0 +1,198 @@
+import { NextRequest, NextResponse } from "next/server";
+
+import { MOCK_ARTICLES } from "@/lib/mock-articles";
+import {
+  buildFeedCacheKey,
+  FEED_CACHE_TTL_SECONDS,
+  redisGet,
+  redisSet,
+} from "@/lib/redis";
+import { getSupabaseClient } from "@/lib/supabase";
+import {
+  CATEGORIES,
+  type Article,
+  type ArticleCategory,
+  type ArticlesApiResponse,
+  type CategoryFilter,
+} from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+const DEFAULT_LIMIT = 40;
+
+function isPlaceholder(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+  const lower = trimmed.toLowerCase();
+  return lower.startsWith("your_") || lower.startsWith("your-");
+}
+
+function isSupabaseConfigured(): boolean {
+  const url =
+    process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+
+  if (isPlaceholder(url) || isPlaceholder(anonKey)) {
+    return false;
+  }
+
+  return url.startsWith("http://") || url.startsWith("https://");
+}
+
+function filterMockArticles(
+  category: CategoryFilter,
+  query: string
+): Article[] {
+  const normalizedQuery = query.toLowerCase();
+  return MOCK_ARTICLES.filter((article) => {
+    if (category !== "All" && article.category !== category) {
+      return false;
+    }
+    if (!normalizedQuery) {
+      return true;
+    }
+    return (
+      article.headline.toLowerCase().includes(normalizedQuery) ||
+      article.summary.toLowerCase().includes(normalizedQuery) ||
+      article.district.toLowerCase().includes(normalizedQuery) ||
+      article.source_name.toLowerCase().includes(normalizedQuery)
+    );
+  });
+}
+
+function normalizeCategory(raw: string | null): CategoryFilter {
+  if (!raw || raw.trim().toLowerCase() === "all") return "All";
+  const match = CATEGORIES.find(
+    (cat) =>
+      cat.toLowerCase() === raw.trim().toLowerCase() ||
+      cat.toLowerCase().replace(/\s+/g, "-") === raw.trim().toLowerCase()
+  );
+  return (match as ArticleCategory | undefined) ?? "All";
+}
+
+function sanitizeSearchTerm(raw: string): string {
+  // Strip PostgREST `.or()` filter syntax delimiters so user input stays safe.
+  return raw.replace(/[,()%*\\]/g, " ").trim().slice(0, 80);
+}
+
+export async function GET(request: NextRequest) {
+  const { searchParams } = new URL(request.url);
+  const category = normalizeCategory(searchParams.get("category"));
+  const rawQuery = searchParams.get("q") || "";
+  const query = sanitizeSearchTerm(rawQuery);
+  const hasSearch = query.length > 0;
+
+  if (!isSupabaseConfigured()) {
+    const articles = filterMockArticles(category, query);
+    const body: ArticlesApiResponse = {
+      articles,
+      cache: "BYPASS",
+      category,
+      query,
+    };
+    return NextResponse.json(body, {
+      headers: {
+        "X-Cache": "BYPASS",
+        "X-Data-Source": "mock",
+      },
+    });
+  }
+
+  try {
+    // 1. Live search bypasses Redis to keep cache keys bounded.
+    if (!hasSearch) {
+      const cacheKey = buildFeedCacheKey(category === "All" ? null : category);
+      const cached = await redisGet<Article[]>(cacheKey);
+
+      if (cached) {
+        const body: ArticlesApiResponse = {
+          articles: cached,
+          cache: "HIT",
+          category,
+          query: "",
+        };
+        return NextResponse.json(body, {
+          headers: { "X-Cache": "HIT" },
+        });
+      }
+
+      // 2. Cache miss -> query Supabase
+      const supabase = getSupabaseClient();
+      let dbQuery = supabase
+        .from("articles")
+        .select("*")
+        .order("published_at", { ascending: false })
+        .limit(DEFAULT_LIMIT);
+
+      if (category !== "All") {
+        dbQuery = dbQuery.eq("category", category);
+      }
+
+      const { data, error } = await dbQuery;
+      if (error) {
+        console.error("[api/articles] Supabase query failed:", error);
+        return NextResponse.json(
+          { error: "Failed to load articles from database." },
+          { status: 500 }
+        );
+      }
+
+      const articles = (data ?? []) as Article[];
+
+      // 3. Populate Upstash Redis with 1-hour TTL
+      await redisSet(cacheKey, articles, FEED_CACHE_TTL_SECONDS);
+
+      const body: ArticlesApiResponse = {
+        articles,
+        cache: "MISS",
+        category,
+        query: "",
+      };
+      return NextResponse.json(body, {
+        headers: { "X-Cache": "MISS" },
+      });
+    }
+
+    // Live search query directly against Supabase
+    const supabase = getSupabaseClient();
+    let dbQuery = supabase
+      .from("articles")
+      .select("*")
+      .order("published_at", { ascending: false })
+      .limit(DEFAULT_LIMIT);
+
+    if (category !== "All") {
+      dbQuery = dbQuery.eq("category", category);
+    }
+
+    const pattern = `%${query}%`;
+    dbQuery = dbQuery.or(
+      `headline.ilike.${pattern},summary.ilike.${pattern},district.ilike.${pattern},source_name.ilike.${pattern}`
+    );
+
+    const { data, error } = await dbQuery;
+    if (error) {
+      console.error("[api/articles] Supabase search failed:", error);
+      return NextResponse.json(
+        { error: "Search request failed." },
+        { status: 500 }
+      );
+    }
+
+    const body: ArticlesApiResponse = {
+      articles: (data ?? []) as Article[],
+      cache: "BYPASS",
+      category,
+      query,
+    };
+    return NextResponse.json(body, {
+      headers: { "X-Cache": "BYPASS" },
+    });
+  } catch (error) {
+    console.error("[api/articles] Unexpected error:", error);
+    return NextResponse.json(
+      { error: "Service temporarily unavailable." },
+      { status: 500 }
+    );
+  }
+}

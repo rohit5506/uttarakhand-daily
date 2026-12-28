@@ -1,0 +1,64 @@
+"""Supabase PostgreSQL helpers for article deduplication and upserts."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from supabase import Client, create_client
+
+from backend.config import get_supabase_service_key, get_supabase_url
+
+logger = logging.getLogger(__name__)
+
+
+def _create_supabase_client() -> Client:
+    url = get_supabase_url()
+    key = get_supabase_service_key()
+    if not url or not key:
+        raise RuntimeError(
+            "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in environment."
+        )
+    return create_client(url, key)
+
+
+def get_existing_urls(urls: list[str], limit: int = 500) -> set[str]:
+    """Return the subset of `urls` already present in `public.articles`.
+
+    Fetches recent `original_url` rows in one query instead of passing long
+    Google News URLs inside a GET `IN (...)` header, avoiding PostgREST
+    request-header-size limits (PGRSTX00).
+    """
+    if not urls:
+        return set()
+
+    target_urls = set(urls)
+    client = _create_supabase_client()
+    response = (
+        client.table("articles")
+        .select("original_url")
+        .order("published_at", desc=True)
+        .limit(limit)
+        .execute()
+    )
+    return {
+        str(row["original_url"])
+        for row in (response.data or [])
+        if row.get("original_url") in target_urls
+    }
+
+
+def upsert_articles(records: list[dict[str, Any]]) -> int:
+    """Upsert processed articles into `public.articles` keyed on `original_url`."""
+    if not records:
+        return 0
+
+    client = _create_supabase_client()
+    response = (
+        client.table("articles")
+        .upsert(records, on_conflict="original_url")
+        .execute()
+    )
+    count = len(response.data or [])
+    logger.info("Upserted %d articles into Supabase.", count)
+    return count

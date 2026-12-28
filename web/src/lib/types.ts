@@ -1,0 +1,57 @@
+export const CATEGORIES = [
+  "Government",
+  "Good News",
+  "Alerts",
+  "Development",
+  "Local",
+] as const;
+
+export type ArticleCategory = (typeof CATEGORIES)[number];
+export type CategoryFilter = "All" | ArticleCategory;
+
+export interface Article {
+  id: string;
+  headline: string;
+  summary: string;
+  category: ArticleCategory;
+  district: string;
+  source_name: string;
+  original_url: string;
+  image_url: string | null;
+  original_language: "en" | "hi";
+  published_at: string;
+  created_at: string;
+}
+
+export interface ArticlesApiResponse {
+  articles: Article[];
+  cache: "HIT" | "MISS" | "BYPASS";
+  category: CategoryFilter;
+  query: string;
+}
+
+export function categoryToSlug(category: string): string {
+  return category.trim().toLowerCase().replace(/\s+/g, "-");
+}
+
+export function formatRelativeTime(isoDate: string): string {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return "";
+
+  const diffSeconds = Math.floor((Date.now() - date.getTime()) / 1000);
+  if (diffSeconds < 60) return "Just now";
+  const diffMinutes = Math.floor(diffSeconds / 60);
+  if (diffMinutes < 60) return `${diffMinutes}m ago`;
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays === 1) return "Yesterday";
+  if (diffDays < 7) return `${diffDays}d ago`;
+
+  return date.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  });
+}

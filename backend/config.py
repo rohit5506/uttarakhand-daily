@@ -1,0 +1,94 @@
+"""Configuration and constants for the Uttarakhand Daily ingestion worker."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Literal
+
+from dotenv import load_dotenv
+
+# Load .env from workspace root (never hardcode secrets)
+ROOT_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT_DIR / ".env")
+load_dotenv(ROOT_DIR / ".env.local")
+
+Category = Literal["Government", "Good News", "Alerts", "Development", "Local"]
+
+CATEGORIES: tuple[str, ...] = (
+    "Government",
+    "Good News",
+    "Alerts",
+    "Development",
+    "Local",
+)
+
+
+def category_to_slug(category: str) -> str:
+    """Convert a display category name to its Redis cache key slug."""
+    return category.strip().lower().replace(" ", "-")
+
+
+CACHE_KEY_PREFIX = "feed:latest"
+CACHE_KEYS: tuple[str, ...] = (
+    f"{CACHE_KEY_PREFIX}:all",
+    *(f"{CACHE_KEY_PREFIX}:{category_to_slug(cat)}" for cat in CATEGORIES),
+)
+
+UTTARAKHAND_DISTRICTS: tuple[str, ...] = (
+    "Dehradun",
+    "Nainital",
+    "Haldwani",
+    "Haridwar",
+    "Rishikesh",
+    "Almora",
+    "Pithoragarh",
+    "Udham Singh Nagar",
+    "Chamoli",
+    "Tehri",
+    "Pauri",
+    "Rudraprayag",
+    "Bageshwar",
+    "Champawat",
+    "Uttarkashi",
+    "Statewide",
+)
+
+RSS_FEEDS: tuple[dict[str, str], ...] = (
+    {
+        "name": "Google News RSS (EN)",
+        "language": "en",
+        "url": "https://news.google.com/rss/search?q=Uttarakhand+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+    },
+    {
+        "name": "Google News RSS (HI)",
+        "language": "hi",
+        "url": "https://news.google.com/rss/search?q=%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%A4%E0%A4%B0%E0%A4%BE%E0%A4%96%E0%A4%82%E0%A4%A1+when:1d&hl=hi&gl=IN&ceid=IN:hi",
+    },
+)
+
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+GEMINI_BATCH_SIZE = 15
+HTTP_TIMEOUT_SECONDS = 8.0
+MAX_ITEMS_PER_FEED = 20
+IMAGE_FETCH_WORKERS = 3
+
+
+def get_supabase_url() -> str:
+    return os.getenv("SUPABASE_URL") or os.getenv("NEXT_PUBLIC_SUPABASE_URL") or ""
+
+
+def get_supabase_service_key() -> str:
+    return os.getenv("SUPABASE_SERVICE_ROLE_KEY") or ""
+
+
+def get_upstash_redis_url() -> str:
+    return (os.getenv("UPSTASH_REDIS_REST_URL") or "").rstrip("/")
+
+
+def get_upstash_redis_token() -> str:
+    return os.getenv("UPSTASH_REDIS_REST_TOKEN") or ""
+
+
+def get_gemini_api_key() -> str:
+    return os.getenv("GEMINI_API_KEY") or ""
