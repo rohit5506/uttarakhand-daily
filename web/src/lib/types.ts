@@ -7,7 +7,7 @@ export const CATEGORIES = [
 ] as const;
 
 export type ArticleCategory = (typeof CATEGORIES)[number];
-export type CategoryFilter = "All" | ArticleCategory;
+export type CategoryFilter = "All" | "Haldwani Local" | ArticleCategory;
 
 export type ImportanceTier = "developing" | "major" | "routine";
 

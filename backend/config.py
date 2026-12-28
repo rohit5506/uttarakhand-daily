@@ -33,6 +33,7 @@ def category_to_slug(category: str) -> str:
 CACHE_KEY_PREFIX = "feed:latest"
 CACHE_KEYS: tuple[str, ...] = (
     f"{CACHE_KEY_PREFIX}:all",
+    f"{CACHE_KEY_PREFIX}:haldwani-local",
     *(f"{CACHE_KEY_PREFIX}:{category_to_slug(cat)}" for cat in CATEGORIES),
 )
 

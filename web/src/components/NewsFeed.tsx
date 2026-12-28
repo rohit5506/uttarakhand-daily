@@ -61,6 +61,7 @@ export function NewsFeed() {
         if (category === "All" && !query) {
           const counts: Partial<Record<CategoryFilter, number>> = {
             All: fetched.length,
+            "Haldwani Local": fetched.filter((i) => Boolean(i.is_local_haldwani)).length,
           };
           for (const item of fetched) {
             counts[item.category] = (counts[item.category] ?? 0) + 1;
@@ -99,8 +100,21 @@ export function NewsFeed() {
       return { heroArticle: null, gridArticles: [], hiddenCount: 0 };
     }
 
-    const heroIdx = articles.findIndex((a) => Boolean(a.image_url));
-    const chosenHeroIdx = heroIdx >= 0 ? heroIdx : 0;
+    // Prefer a developing or major story with a real image for the Hero slot.
+    const isRealImage = (url: string | null) =>
+      Boolean(url) && !url!.startsWith("/fallbacks/");
+    const priorityHeroIdx = articles.findIndex(
+      (a) =>
+        (a.importance_tier === "developing" || a.importance_tier === "major") &&
+        isRealImage(a.image_url)
+    );
+    const anyRealImageIdx = articles.findIndex((a) => isRealImage(a.image_url));
+    const chosenHeroIdx =
+      priorityHeroIdx >= 0
+        ? priorityHeroIdx
+        : anyRealImageIdx >= 0
+          ? anyRealImageIdx
+          : 0;
     const hero = articles[chosenHeroIdx];
     const rest = articles.filter((_, idx) => idx !== chosenHeroIdx);
 

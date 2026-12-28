@@ -1,4 +1,4 @@
-import type { ArticleCategory } from "@/lib/types";
+import type { ArticleCategory, ImportanceTier } from "@/lib/types";
 
 const CATEGORY_DOT_STYLES: Record<ArticleCategory, string> = {
   Government: "bg-slate-600 dark:bg-slate-400",
@@ -87,4 +87,32 @@ export function CategoryBadge({ category }: CategoryBadgeProps) {
       {category}
     </span>
   );
+}
+
+interface ImportanceBadgeProps {
+  tier?: ImportanceTier;
+}
+
+export function ImportanceBadge({ tier }: ImportanceBadgeProps) {
+  if (tier === "developing") {
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-rose-700 dark:border-rose-900/70 dark:bg-rose-950/60 dark:text-rose-300">
+        <span
+          className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-600 dark:bg-rose-400"
+          aria-hidden="true"
+        />
+        Developing
+      </span>
+    );
+  }
+
+  if (tier === "major") {
+    return (
+      <span className="inline-flex shrink-0 items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300">
+        Major
+      </span>
+    );
+  }
+
+  return null;
 }

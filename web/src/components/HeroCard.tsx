@@ -4,7 +4,11 @@ import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 
 import { formatRelativeTime, type Article } from "@/lib/types";
-import { CategoryEyebrow, getCategoryFallbackBg } from "./CategoryBadge";
+import {
+  CategoryEyebrow,
+  getCategoryFallbackBg,
+  ImportanceBadge,
+} from "./CategoryBadge";
 
 interface HeroCardProps {
   article: Article;
@@ -64,10 +68,13 @@ export function HeroCard({ article, onSelect }: HeroCardProps) {
 
       <div className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-5 lg:p-10">
         <div className="space-y-4">
-          <CategoryEyebrow
-            category={article.category}
-            district={article.district}
-          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CategoryEyebrow
+              category={article.category}
+              district={article.district}
+            />
+            <ImportanceBadge tier={article.importance_tier} />
+          </div>
 
           <h2 className="font-serif text-2xl font-bold leading-[1.2] tracking-tight text-stone-900 transition-colors group-hover:text-emerald-800 dark:text-zinc-50 dark:group-hover:text-emerald-400 sm:text-[1.95rem]">
             {article.headline}

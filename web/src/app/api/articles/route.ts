@@ -45,7 +45,12 @@ function filterMockArticles(
 ): Article[] {
   const normalizedQuery = query.toLowerCase();
   return MOCK_ARTICLES.filter((article) => {
-    if (category !== "All" && article.category !== category) {
+    if (category === "Haldwani Local") {
+      const isLocal =
+        Boolean(article.is_local_haldwani) ||
+        ["haldwani", "nainital"].includes(article.district.toLowerCase());
+      if (!isLocal) return false;
+    } else if (category !== "All" && article.category !== category) {
       return false;
     }
     if (!normalizedQuery) {
@@ -62,6 +67,14 @@ function filterMockArticles(
 
 function normalizeCategory(raw: string | null): CategoryFilter {
   if (!raw || raw.trim().toLowerCase() === "all") return "All";
+  const lowered = raw.trim().toLowerCase();
+  if (
+    lowered === "haldwani local" ||
+    lowered === "haldwani-local" ||
+    lowered === "haldwani"
+  ) {
+    return "Haldwani Local";
+  }
   const match = CATEGORIES.find(
     (cat) =>
       cat.toLowerCase() === raw.trim().toLowerCase() ||
@@ -116,15 +129,19 @@ export async function GET(request: NextRequest) {
         });
       }
 
-      // 2. Cache miss -> query Supabase
+      // 2. Cache miss -> query Supabase (hide expired stories, keep legacy null expires_at)
       const supabase = getSupabaseClient();
+      const nowIso = new Date().toISOString();
       let dbQuery = supabase
         .from("articles")
         .select("*")
+        .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
         .order("published_at", { ascending: false })
         .limit(DEFAULT_LIMIT);
 
-      if (category !== "All") {
+      if (category === "Haldwani Local") {
+        dbQuery = dbQuery.eq("is_local_haldwani", true);
+      } else if (category !== "All") {
         dbQuery = dbQuery.eq("category", category);
       }
 
@@ -155,13 +172,17 @@ export async function GET(request: NextRequest) {
 
     // Live search query directly against Supabase
     const supabase = getSupabaseClient();
+    const nowIso = new Date().toISOString();
     let dbQuery = supabase
       .from("articles")
       .select("*")
+      .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
       .order("published_at", { ascending: false })
       .limit(DEFAULT_LIMIT);
 
-    if (category !== "All") {
+    if (category === "Haldwani Local") {
+      dbQuery = dbQuery.eq("is_local_haldwani", true);
+    } else if (category !== "All") {
       dbQuery = dbQuery.eq("category", category);
     }
 
