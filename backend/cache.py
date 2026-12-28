@@ -9,6 +9,7 @@ import httpx
 from backend.config import (
     CACHE_KEYS,
     HTTP_TIMEOUT_SECONDS,
+    JOBS_CACHE_KEYS,
     get_upstash_redis_token,
     get_upstash_redis_url,
 )
@@ -46,3 +47,8 @@ def invalidate_feed_cache(keys: tuple[str, ...] = CACHE_KEYS) -> bool:
     except httpx.HTTPError as exc:
         logger.warning("Failed to invalidate Upstash Redis cache: %s", exc)
         return False
+
+
+def invalidate_jobs_cache() -> bool:
+    """Delete cached `jobs:latest:*` keys via the Upstash Redis REST API."""
+    return invalidate_feed_cache(JOBS_CACHE_KEYS)

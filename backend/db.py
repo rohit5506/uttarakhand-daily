@@ -62,3 +62,40 @@ def upsert_articles(records: list[dict[str, Any]]) -> int:
     count = len(response.data or [])
     logger.info("Upserted %d articles into Supabase.", count)
     return count
+
+
+def get_existing_job_urls(urls: list[str], limit: int = 500) -> set[str]:
+    """Return the subset of `urls` already present in `public.govt_jobs`."""
+    if not urls:
+        return set()
+
+    target_urls = set(urls)
+    client = _create_supabase_client()
+    response = (
+        client.table("govt_jobs")
+        .select("apply_url")
+        .order("published_at", desc=True)
+        .limit(limit)
+        .execute()
+    )
+    return {
+        str(row["apply_url"])
+        for row in (response.data or [])
+        if row.get("apply_url") in target_urls
+    }
+
+
+def upsert_jobs(records: list[dict[str, Any]]) -> int:
+    """Upsert processed govt job updates into `public.govt_jobs` keyed on `apply_url`."""
+    if not records:
+        return 0
+
+    client = _create_supabase_client()
+    response = (
+        client.table("govt_jobs")
+        .upsert(records, on_conflict="apply_url")
+        .execute()
+    )
+    count = len(response.data or [])
+    logger.info("Upserted %d govt job updates into Supabase.", count)
+    return count

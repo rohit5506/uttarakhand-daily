@@ -38,3 +38,44 @@ CREATE POLICY "Allow public read access to articles"
     FOR SELECT
     TO anon, authenticated
     USING (true);
+
+-- Uttarakhand Govt Jobs & Exams
+CREATE TABLE IF NOT EXISTS public.govt_jobs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    title TEXT NOT NULL,
+    organization TEXT NOT NULL DEFAULT 'Other',
+    update_type TEXT NOT NULL CHECK (
+        update_type IN (
+            'Vacancy',
+            'Admit Card',
+            'Result',
+            'Answer Key',
+            'Syllabus / Notice'
+        )
+    ),
+    vacancies TEXT,
+    qualification TEXT,
+    last_date DATE,
+    summary TEXT NOT NULL,
+    apply_url TEXT NOT NULL UNIQUE,
+    published_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_govt_jobs_published_at_desc
+    ON public.govt_jobs (published_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_govt_jobs_update_type
+    ON public.govt_jobs (update_type);
+
+CREATE INDEX IF NOT EXISTS idx_govt_jobs_organization
+    ON public.govt_jobs (organization);
+
+ALTER TABLE public.govt_jobs ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow public read access to govt_jobs" ON public.govt_jobs;
+CREATE POLICY "Allow public read access to govt_jobs"
+    ON public.govt_jobs
+    FOR SELECT
+    TO anon, authenticated
+    USING (true);

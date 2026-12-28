@@ -25,8 +25,9 @@ CATEGORIES: tuple[str, ...] = (
 
 
 def category_to_slug(category: str) -> str:
-    """Convert a display category name to its Redis cache key slug."""
-    return category.strip().lower().replace(" ", "-")
+    """Convert a display category/type name to its Redis cache key slug."""
+    cleaned = category.strip().lower().replace("/", " ")
+    return "-".join(part for part in cleaned.split() if part)
 
 
 CACHE_KEY_PREFIX = "feed:latest"
@@ -34,6 +35,44 @@ CACHE_KEYS: tuple[str, ...] = (
     f"{CACHE_KEY_PREFIX}:all",
     *(f"{CACHE_KEY_PREFIX}:{category_to_slug(cat)}" for cat in CATEGORIES),
 )
+
+JOB_UPDATE_TYPES: tuple[str, ...] = (
+    "Vacancy",
+    "Admit Card",
+    "Result",
+    "Answer Key",
+    "Syllabus / Notice",
+)
+
+JOB_ORGANIZATIONS: tuple[str, ...] = (
+    "UKSSSC",
+    "UKPSC",
+    "Uttarakhand Police",
+    "High Court Nainital",
+    "Other",
+)
+
+JOBS_CACHE_KEY_PREFIX = "jobs:latest"
+JOBS_CACHE_KEYS: tuple[str, ...] = (
+    f"{JOBS_CACHE_KEY_PREFIX}:all",
+    *(f"{JOBS_CACHE_KEY_PREFIX}:{category_to_slug(jtype)}" for jtype in JOB_UPDATE_TYPES),
+)
+
+JOB_RSS_FEEDS: tuple[dict[str, str], ...] = (
+    {
+        "name": "Google News Jobs RSS (UKPSC/UKSSSC)",
+        "language": "en",
+        "url": "https://news.google.com/rss/search?q=(UKPSC+OR+UKSSSC+OR+%22Uttarakhand+govt+jobs%22)+when:7d&hl=en-IN&gl=IN&ceid=IN:en",
+    },
+    {
+        "name": "Google News Jobs RSS (Admit Card/Result)",
+        "language": "en",
+        "url": "https://news.google.com/rss/search?q=Uttarakhand+(recruitment+OR+%22admit+card%22+OR+result+OR+%22answer+key%22)+when:7d&hl=en-IN&gl=IN&ceid=IN:en",
+    },
+)
+
+UKSSSC_NOTIFICATIONS_URL = "https://sssc.uk.gov.in/recruitment-notification/"
+MAX_JOB_ITEMS_PER_FEED = 15
 
 UTTARAKHAND_DISTRICTS: tuple[str, ...] = (
     "Dehradun",

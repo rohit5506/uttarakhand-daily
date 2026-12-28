@@ -2,7 +2,8 @@
 
 Usage:
     python -m backend.main
-    python -m backend.main --dry-run
+    python -m backend.main --only news
+    python -m backend.main --only jobs --dry-run
     python -m backend.main --skip-images
 """
 
@@ -13,11 +14,17 @@ import json
 import logging
 import sys
 
-from backend.cache import invalidate_feed_cache
-from backend.db import get_existing_urls, upsert_articles
-from backend.processor import process_articles
+from backend.cache import invalidate_feed_cache, invalidate_jobs_cache
+from backend.db import (
+    get_existing_job_urls,
+    get_existing_urls,
+    upsert_articles,
+    upsert_jobs,
+)
+from backend.processor import process_articles, process_job_updates
 from backend.sources import get_default_sources
 from backend.sources.base import RawArticle
+from backend.sources.jobs_fetcher import JobsSource
 
 logging.basicConfig(
     level=logging.INFO,
@@ -48,14 +55,14 @@ def run_ingestion(*, dry_run: bool = False, skip_images: bool = False) -> int:
     logger.info("Collected %d unique candidate URLs.", len(raw_articles))
 
     if not raw_articles:
-        logger.info("No recent articles found; exiting.")
+        logger.info("No recent articles found; exiting news pipeline.")
         return 0
 
     if not dry_run:
         existing_urls = get_existing_urls([a.original_url for a in raw_articles])
         new_candidates = [a for a in raw_articles if a.original_url not in existing_urls]
         logger.info(
-            "Filtered out %d existing URLs; %d new candidates remain.",
+            "Filtered out %d existing URLs; %d new news candidates remain.",
             len(existing_urls),
             len(new_candidates),
         )
@@ -72,7 +79,7 @@ def run_ingestion(*, dry_run: bool = False, skip_images: bool = False) -> int:
         return 0
 
     if dry_run:
-        print(json.dumps(processed, ensure_ascii=False, indent=2))
+        print(json.dumps({"articles": processed}, ensure_ascii=False, indent=2))
         return len(processed)
 
     upserted_count = upsert_articles(processed)
@@ -82,26 +89,83 @@ def run_ingestion(*, dry_run: bool = False, skip_images: bool = False) -> int:
     return upserted_count
 
 
+def run_jobs_ingestion(*, dry_run: bool = False) -> int:
+    source = JobsSource()
+    logger.info("Fetching from source: %s", source.name)
+    raw_jobs = source.fetch()
+
+    if not raw_jobs:
+        logger.info("No recent job updates found; exiting jobs pipeline.")
+        return 0
+
+    if not dry_run:
+        existing_urls = get_existing_job_urls([j.apply_url for j in raw_jobs])
+        new_candidates = [j for j in raw_jobs if j.apply_url not in existing_urls]
+        logger.info(
+            "Filtered out %d existing job URLs; %d new job candidates remain.",
+            len(existing_urls),
+            len(new_candidates),
+        )
+    else:
+        new_candidates = raw_jobs
+
+    if not new_candidates:
+        logger.info("All fetched job updates are already in Supabase; skipping Gemini call.")
+        return 0
+
+    processed = process_job_updates(new_candidates)
+    if not processed:
+        logger.info("No job updates remained after Gemini processing.")
+        return 0
+
+    if dry_run:
+        print(json.dumps({"govt_jobs": processed}, ensure_ascii=False, indent=2))
+        return len(processed)
+
+    upserted_count = upsert_jobs(processed)
+    if upserted_count > 0:
+        invalidate_jobs_cache()
+
+    return upserted_count
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Uttarakhand Daily news ingestion worker")
+    parser = argparse.ArgumentParser(description="Uttarakhand Daily ingestion worker")
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Fetch and process articles without writing to Supabase or clearing Redis.",
+        help="Fetch and process items without writing to Supabase or clearing Redis.",
     )
     parser.add_argument(
         "--skip-images",
         action="store_true",
         help="Skip fetching og:image thumbnails for faster testing.",
     )
+    parser.add_argument(
+        "--only",
+        choices=("all", "news", "jobs"),
+        default="all",
+        help="Run only news ingestion, only govt jobs ingestion, or both (default: all).",
+    )
     args = parser.parse_args(argv)
 
-    try:
-        run_ingestion(dry_run=args.dry_run, skip_images=args.skip_images)
-        return 0
-    except Exception as exc:
-        logger.exception("Ingestion worker failed: %s", exc)
-        return 1
+    had_error = False
+
+    if args.only in ("all", "news"):
+        try:
+            run_ingestion(dry_run=args.dry_run, skip_images=args.skip_images)
+        except Exception as exc:
+            logger.exception("News ingestion pipeline failed: %s", exc)
+            had_error = True
+
+    if args.only in ("all", "jobs"):
+        try:
+            run_jobs_ingestion(dry_run=args.dry_run)
+        except Exception as exc:
+            logger.exception("Jobs ingestion pipeline failed: %s", exc)
+            had_error = True
+
+    return 1 if had_error else 0
 
 
 if __name__ == "__main__":

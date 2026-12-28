@@ -31,7 +31,45 @@ export interface ArticlesApiResponse {
 }
 
 export function categoryToSlug(category: string): string {
-  return category.trim().toLowerCase().replace(/\s+/g, "-");
+  return category
+    .trim()
+    .toLowerCase()
+    .replace(/\//g, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+    .join("-");
+}
+
+export const JOB_UPDATE_TYPES = [
+  "Vacancy",
+  "Admit Card",
+  "Result",
+  "Answer Key",
+  "Syllabus / Notice",
+] as const;
+
+export type JobUpdateType = (typeof JOB_UPDATE_TYPES)[number];
+export type JobFilter = "All" | JobUpdateType;
+
+export interface GovtJob {
+  id: string;
+  title: string;
+  organization: string;
+  update_type: JobUpdateType;
+  vacancies: string | null;
+  qualification: string | null;
+  last_date: string | null;
+  summary: string;
+  apply_url: string;
+  published_at: string;
+  created_at: string;
+}
+
+export interface JobsApiResponse {
+  jobs: GovtJob[];
+  cache: "HIT" | "MISS" | "BYPASS";
+  type: JobFilter;
+  query: string;
 }
 
 export function formatRelativeTime(isoDate: string): string {

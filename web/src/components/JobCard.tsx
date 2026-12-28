@@ -1,0 +1,139 @@
+import {
+  ArrowRight,
+  Building2,
+  CalendarClock,
+  GraduationCap,
+  Users,
+} from "lucide-react";
+
+import { formatRelativeTime, type GovtJob, type JobUpdateType } from "@/lib/types";
+
+const UPDATE_TYPE_BADGE_STYLES: Record<JobUpdateType, string> = {
+  Vacancy:
+    "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-300",
+  "Admit Card":
+    "border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-800/80 dark:bg-sky-950/60 dark:text-sky-300",
+  Result:
+    "border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-800/80 dark:bg-indigo-950/60 dark:text-indigo-300",
+  "Answer Key":
+    "border-violet-200 bg-violet-50 text-violet-800 dark:border-violet-800/80 dark:bg-violet-950/60 dark:text-violet-300",
+  "Syllabus / Notice":
+    "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-300",
+};
+
+function getDeadlineInfo(lastDate: string | null): {
+  label: string;
+  isClosingSoon: boolean;
+  isExpired: boolean;
+} | null {
+  if (!lastDate) return null;
+
+  const parsed = new Date(`${lastDate}T23:59:59+05:30`);
+  if (Number.isNaN(parsed.getTime())) return null;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const target = new Date(`${lastDate}T00:00:00`);
+  const diffDays = Math.ceil(
+    (target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
+  );
+
+  const label = target.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
+  return {
+    label,
+    isClosingSoon: diffDays >= 0 && diffDays <= 5,
+    isExpired: diffDays < 0,
+  };
+}
+
+interface JobCardProps {
+  job: GovtJob;
+}
+
+export function JobCard({ job }: JobCardProps) {
+  const deadline = getDeadlineInfo(job.last_date);
+
+  return (
+    <article className="flex h-full flex-col rounded-xl border border-stone-200/80 bg-white p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-stone-300 hover:shadow-md dark:border-zinc-800/80 dark:bg-zinc-900/90 dark:hover:border-zinc-700">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${UPDATE_TYPE_BADGE_STYLES[job.update_type]}`}
+          >
+            {job.update_type}
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700 dark:bg-zinc-800 dark:text-zinc-300">
+            <Building2 className="h-3 w-3 text-stone-500 dark:text-zinc-400" />
+            {job.organization}
+          </span>
+        </div>
+
+        {deadline?.isClosingSoon && (
+          <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 dark:border-rose-900/70 dark:bg-rose-950/60 dark:text-rose-300">
+            Closing Soon
+          </span>
+        )}
+      </div>
+
+      <h3 className="mb-2 font-serif text-lg font-bold leading-snug text-stone-900 dark:text-zinc-50">
+        {job.title}
+      </h3>
+
+      <p className="mb-4 flex-1 text-sm leading-relaxed text-stone-600 dark:text-zinc-400">
+        {job.summary}
+      </p>
+
+      <dl className="mb-4 grid grid-cols-1 gap-2 rounded-lg border border-stone-100 bg-stone-50/80 p-3 text-xs dark:border-zinc-800/80 dark:bg-zinc-950/50 sm:grid-cols-2">
+        <div className="flex items-center gap-1.5 text-stone-700 dark:text-zinc-300">
+          <Users className="h-3.5 w-3.5 shrink-0 text-stone-400 dark:text-zinc-500" />
+          <dt className="sr-only">Vacancies</dt>
+          <dd className="truncate font-medium">
+            {job.vacancies || "Not Specified"}
+          </dd>
+        </div>
+        <div className="flex items-center gap-1.5 text-stone-700 dark:text-zinc-300">
+          <GraduationCap className="h-3.5 w-3.5 shrink-0 text-stone-400 dark:text-zinc-500" />
+          <dt className="sr-only">Qualification</dt>
+          <dd className="truncate font-medium">
+            {job.qualification || "As per notification"}
+          </dd>
+        </div>
+        {deadline && (
+          <div
+            className={`flex items-center gap-1.5 sm:col-span-2 ${
+              deadline.isClosingSoon
+                ? "font-semibold text-rose-700 dark:text-rose-300"
+                : deadline.isExpired
+                  ? "text-stone-400 line-through dark:text-zinc-500"
+                  : "text-stone-700 dark:text-zinc-300"
+            }`}
+          >
+            <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+            <dt className="text-stone-500 dark:text-zinc-400">Last Date:</dt>
+            <dd>{deadline.label}</dd>
+          </div>
+        )}
+      </dl>
+
+      <div className="mt-auto flex items-center justify-between border-t border-stone-100 pt-3 dark:border-zinc-800/80">
+        <span className="text-xs text-stone-500 dark:text-zinc-500">
+          Updated {formatRelativeTime(job.published_at)}
+        </span>
+        <a
+          href={job.apply_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 rounded-full bg-emerald-800 px-3.5 py-1.5 text-xs font-semibold text-stone-50 transition-colors hover:bg-emerald-700 dark:bg-emerald-600 dark:text-zinc-50 dark:hover:bg-emerald-500"
+        >
+          View / Apply
+          <ArrowRight className="h-3.5 w-3.5" />
+        </a>
+      </div>
+    </article>
+  );
+}

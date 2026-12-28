@@ -9,6 +9,13 @@ export function buildFeedCacheKey(category: string | null): string {
   return `feed:latest:${categoryToSlug(category)}`;
 }
 
+export function buildJobsCacheKey(type: string | null): string {
+  if (!type || type.toLowerCase() === "all") {
+    return "jobs:latest:all";
+  }
+  return `jobs:latest:${categoryToSlug(type)}`;
+}
+
 function getRedisConfig(): { url: string; token: string } | null {
   const url = (process.env.UPSTASH_REDIS_REST_URL || "").replace(/\/+$/, "");
   const token = process.env.UPSTASH_REDIS_REST_TOKEN || "";
