@@ -14,16 +14,21 @@ import json
 import logging
 import sys
 
-from backend.cache import invalidate_feed_cache, invalidate_jobs_cache
+from backend.cache import invalidate_jobs_cache, invalidate_news_and_brief_cache
 from backend.db import (
     get_active_developing_articles,
     get_existing_job_urls,
     get_existing_urls,
     update_developing_article,
     upsert_articles,
+    upsert_daily_brief,
     upsert_jobs,
 )
-from backend.processor import process_articles, process_job_updates
+from backend.processor import (
+    generate_daily_brief,
+    process_articles,
+    process_job_updates,
+)
 from backend.sources import get_default_sources
 from backend.sources.base import RawArticle
 from backend.sources.jobs_fetcher import JobsSource
@@ -86,12 +91,15 @@ def run_ingestion(*, dry_run: bool = False, skip_images: bool = False) -> int:
         logger.info("No articles remained after Gemini processing.")
         return 0
 
+    daily_brief = generate_daily_brief(processed) if processed else None
+
     if dry_run:
         print(
             json.dumps(
                 {
                     "articles": processed,
                     "developing_updates": developing_updates,
+                    "daily_brief": daily_brief,
                 },
                 ensure_ascii=False,
                 indent=2,
@@ -110,8 +118,9 @@ def run_ingestion(*, dry_run: bool = False, skip_images: bool = False) -> int:
             updated_developing_count += 1
 
     upserted_count = upsert_articles(processed)
-    if upserted_count > 0 or updated_developing_count > 0:
-        invalidate_feed_cache()
+    brief_saved = upsert_daily_brief(daily_brief) if daily_brief else False
+    if upserted_count > 0 or updated_developing_count > 0 or brief_saved:
+        invalidate_news_and_brief_cache()
 
     return upserted_count + updated_developing_count
 

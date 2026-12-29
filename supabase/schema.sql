@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS public.articles (
     original_url TEXT NOT NULL UNIQUE,
     image_url TEXT,
     original_language TEXT NOT NULL CHECK (original_language IN ('en', 'hi')),
+    headline_hi TEXT,
+    summary_hi TEXT,
     importance_tier TEXT NOT NULL DEFAULT 'routine' CHECK (
         importance_tier IN ('developing', 'major', 'routine')
     ),
@@ -31,6 +33,10 @@ ALTER TABLE public.articles
     ADD COLUMN IF NOT EXISTS is_local_haldwani BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE public.articles
     ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
+ALTER TABLE public.articles
+    ADD COLUMN IF NOT EXISTS headline_hi TEXT;
+ALTER TABLE public.articles
+    ADD COLUMN IF NOT EXISTS summary_hi TEXT;
 
 DO $$
 BEGIN
@@ -109,6 +115,27 @@ ALTER TABLE public.govt_jobs ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow public read access to govt_jobs" ON public.govt_jobs;
 CREATE POLICY "Allow public read access to govt_jobs"
     ON public.govt_jobs
+    FOR SELECT
+    TO anon, authenticated
+    USING (true);
+
+-- Today in 60 Seconds bilingual daily brief
+CREATE TABLE IF NOT EXISTS public.daily_briefs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    brief_date DATE NOT NULL UNIQUE,
+    bullets_en JSONB NOT NULL DEFAULT '[]'::jsonb,
+    bullets_hi JSONB NOT NULL DEFAULT '[]'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_daily_briefs_brief_date_desc
+    ON public.daily_briefs (brief_date DESC);
+
+ALTER TABLE public.daily_briefs ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow public read access to daily_briefs" ON public.daily_briefs;
+CREATE POLICY "Allow public read access to daily_briefs"
+    ON public.daily_briefs
     FOR SELECT
     TO anon, authenticated
     USING (true);

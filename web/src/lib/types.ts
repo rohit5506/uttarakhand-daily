@@ -21,10 +21,20 @@ export interface Article {
   original_url: string;
   image_url: string | null;
   original_language: "en" | "hi";
+  headline_hi?: string | null;
+  summary_hi?: string | null;
   importance_tier?: ImportanceTier;
   is_local_haldwani?: boolean;
   expires_at?: string | null;
   published_at: string;
+  created_at: string;
+}
+
+export interface DailyBrief {
+  id: string;
+  brief_date: string;
+  bullets_en: string[];
+  bullets_hi: string[];
   created_at: string;
 }
 

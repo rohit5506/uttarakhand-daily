@@ -149,3 +149,16 @@ def upsert_jobs(records: list[dict[str, Any]]) -> int:
     count = len(response.data or [])
     logger.info("Upserted %d govt job updates into Supabase.", count)
     return count
+
+
+def upsert_daily_brief(brief: dict[str, Any]) -> bool:
+    """Upsert the 'Today in 60 Seconds' brief keyed on `brief_date`."""
+    if not brief:
+        return False
+
+    client = _create_supabase_client()
+    client.table("daily_briefs").upsert(
+        brief, on_conflict="brief_date"
+    ).execute()
+    logger.info("Upserted daily brief for %s into Supabase.", brief.get("brief_date"))
+    return True

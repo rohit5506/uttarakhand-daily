@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 import json
 import logging
 from typing import Any, Literal
@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from backend.config import (
     CATEGORIES,
+    DISTRICT_ALIASES,
     GEMINI_BATCH_SIZE,
     GEMINI_MODEL,
     HALDWANI_LOCAL_AREAS,
@@ -37,11 +38,19 @@ class ProcessedItem(BaseModel):
     summary: str = Field(
         description="Exactly 2 concise, neutral English sentences summarizing the news."
     )
+    headline_hi: str = Field(
+        description="Clean, natural Hindi headline in Devanagari script."
+    )
+    summary_hi: str = Field(
+        description="Clean, natural 2-sentence Hindi summary in Devanagari script."
+    )
     category: Literal["Government", "Good News", "Alerts", "Development", "Local"]
     district: str = Field(
         description=(
-            "Primary Uttarakhand district or city (e.g. Dehradun, Nainital, Haldwani, "
-            "Haridwar, Rishikesh, Almora, Pithoragarh, etc.), or 'Statewide'."
+            "STRICTLY one of Uttarakhand's exact 13 districts "
+            "('Almora', 'Bageshwar', 'Chamoli', 'Champawat', 'Dehradun', 'Haridwar', "
+            "'Nainital', 'Pauri Garhwal', 'Pithoragarh', 'Rudraprayag', 'Tehri Garhwal', "
+            "'Udham Singh Nagar', 'Uttarkashi') or 'Statewide'."
         )
     )
     importance_tier: Literal["developing", "major", "routine"] = Field(
@@ -67,13 +76,50 @@ class ProcessedItem(BaseModel):
     )
 
 
+class DailyBriefSchema(BaseModel):
+    bullets_en: list[str] = Field(
+        description="4 to 5 concise, neutral English bullet points for 'Today in 60 Seconds'."
+    )
+    bullets_hi: list[str] = Field(
+        description="Matching 4 to 5 clean, natural Hindi bullet points in Devanagari script."
+    )
+
+
 class ProcessedBatch(BaseModel):
     kept_articles: list[ProcessedItem] = Field(
         description="Unique, relevant Uttarakhand news items after deduplication."
     )
 
 
-_SYSTEM_PROMPT = f"""You are the senior news editor for "Uttarakhand Daily", a calm, authoritative regional news portal.
+_DISTRICT_LOOKUP: dict[str, str] = {
+    district.lower(): district for district in UTTARAKHAND_DISTRICTS
+}
+
+
+def normalize_district(raw_district: str | None) -> str:
+    """Strictly map any city/town/district string to the 13 official districts or Statewide."""
+    if not raw_district:
+        return "Statewide"
+    cleaned = raw_district.strip()
+    lowered = cleaned.lower()
+
+    if lowered in _DISTRICT_LOOKUP:
+        return _DISTRICT_LOOKUP[lowered]
+    if lowered in DISTRICT_ALIASES:
+        return DISTRICT_ALIASES[lowered]
+
+    # Check substring matches for composite strings like "Haldwani, Nainital"
+    for alias, official in DISTRICT_ALIASES.items():
+        if alias in lowered:
+            return official
+    for key, official in _DISTRICT_LOOKUP.items():
+        if key != "statewide" and key in lowered:
+            return official
+
+    return "Statewide"
+
+
+_SYSTEM_PROMPT = f"""You are the senior news editor for "Uttarakhand Daily", a calm, authoritative bilingual regional news portal.
 
 Given a JSON payload containing `active_developing_stories` and `candidates` (English and/or Hindi):
 1. Deduplicate near-identical stories covering the exact same event across English and Hindi sources. When merging duplicates, prefer the entry with `has_image: true` and the clearest details.
@@ -82,19 +128,36 @@ Given a JSON payload containing `active_developing_stories` and `candidates` (En
    - `index`: the exact 0-based `index` from the input `candidates` list.
    - `headline`: a crisp, neutral English headline (translate Hindi headlines naturally into English; keep proper nouns accurate).
    - `summary`: exactly 2 concise, factual English sentences summarizing the story without clickbait.
+   - `headline_hi`: a clean, natural Hindi headline in Devanagari script.
+   - `summary_hi`: exactly 2 concise, factual Hindi sentences in Devanagari script matching the English summary.
    - `category`: strictly one of {list(CATEGORIES)}.
      - Government: policies, cabinet decisions, administration, courts, elections
      - Good News: positive community stories, awards, tourism milestones, wildlife/conservation wins
      - Alerts: weather warnings, landslides, road closures, emergencies, health advisories
      - Development: infrastructure, roads, railways, energy, education, healthcare projects
      - Local: district-level civic updates, festivals, culture, everyday local events
-   - `district`: the primary Uttarakhand district/city from {list(UTTARAKHAND_DISTRICTS)} (or "Statewide" if it spans the state).
+   - `district`: STRICTLY one of {list(UTTARAKHAND_DISTRICTS)}. Map cities/towns to their parent district:
+     - Haldwani, Kathgodam, Bhimtal, Ramnagar, Kaladhungi -> "Nainital"
+     - Rudrapur, Kashipur, Khatima, Sitarganj -> "Udham Singh Nagar"
+     - Rishikesh, Mussoorie -> "Dehradun"
+     - Roorkee -> "Haridwar"
+     - Pauri, Kotdwar -> "Pauri Garhwal"
+     - Tehri, Devprayag -> "Tehri Garhwal"
+     - Use "Statewide" if it spans multiple districts or the whole state.
    - `importance_tier`: strictly one of {list(IMPORTANCE_TIERS)}:
      - `developing`: ongoing/multi-day major stories (major disasters, prolonged weather alerts, strikes, unfolding investigations, big election/policy developments).
      - `major`: high-impact single-day news (major accidents, cabinet approvals, large infrastructure milestones, significant court rulings).
      - `routine`: standard daily news.
    - `is_local_haldwani`: true if the story relates to any of {list(HALDWANI_LOCAL_AREAS)}, otherwise false.
    - `updates_developing_id`: if this article is clearly a new update to one of `active_developing_stories`, return its exact `id` string (and write an updated 2-sentence summary covering the latest development). Otherwise return null.
+"""
+
+
+_BRIEF_SYSTEM_PROMPT = """You are the senior editor for "Uttarakhand Daily".
+Given today's curated Uttarakhand news articles, produce a "Today in 60 Seconds" brief with:
+- `bullets_en`: 4 to 5 crisp, single-sentence English bullet points highlighting the most important developments across Uttarakhand (prioritizing `developing` and `major` stories).
+- `bullets_hi`: the corresponding 4 to 5 crisp, natural Hindi bullet points in Devanagari script.
+Keep each bullet concise, neutral, factual, and scannable without bullet symbols or markdown prefixes.
 """
 
 
@@ -219,12 +282,15 @@ def process_articles(
             seen_urls.add(raw.original_url)
 
             image_url = raw.image_url or _fallback_image_for_category(item.category)
+            normalized_district = normalize_district(item.district)
             processed_records.append(
                 {
                     "headline": item.headline.strip(),
                     "summary": item.summary.strip(),
+                    "headline_hi": (item.headline_hi or "").strip() or None,
+                    "summary_hi": (item.summary_hi or "").strip() or None,
                     "category": item.category,
-                    "district": (item.district or "Statewide").strip() or "Statewide",
+                    "district": normalized_district,
                     "source_name": raw.source_name,
                     "original_url": raw.original_url,
                     "image_url": image_url,
@@ -243,6 +309,68 @@ def process_articles(
         len(developing_updates),
     )
     return processed_records, developing_updates
+
+
+def generate_daily_brief(articles: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Generate a 4-5 bullet bilingual 'Today in 60 Seconds' brief."""
+    if not articles:
+        return None
+
+    api_key = get_gemini_api_key()
+    if not api_key:
+        raise RuntimeError("Missing GEMINI_API_KEY in environment.")
+
+    # Prioritize developing & major stories first
+    tier_rank = {"developing": 0, "major": 1, "routine": 2}
+    ordered = sorted(
+        articles,
+        key=lambda a: tier_rank.get(str(a.get("importance_tier") or "routine"), 2),
+    )[:20]
+
+    payload = json.dumps(
+        [
+            {
+                "headline": a.get("headline", ""),
+                "summary": a.get("summary", ""),
+                "district": a.get("district", "Statewide"),
+                "category": a.get("category", "Local"),
+                "importance_tier": a.get("importance_tier", "routine"),
+            }
+            for a in ordered
+        ],
+        ensure_ascii=False,
+        indent=2,
+    )
+
+    client = genai.Client(api_key=api_key)
+    try:
+        response = client.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=payload,
+            config=types.GenerateContentConfig(
+                system_instruction=_BRIEF_SYSTEM_PROMPT,
+                response_mime_type="application/json",
+                response_schema=DailyBriefSchema,
+                temperature=0.2,
+            ),
+        )
+        parsed = DailyBriefSchema.model_validate_json(response.text)
+    except Exception as exc:
+        logger.error("Failed to generate daily brief via Gemini: %s", exc)
+        return None
+
+    bullets_en = [b.strip() for b in parsed.bullets_en if b.strip()][:5]
+    bullets_hi = [b.strip() for b in parsed.bullets_hi if b.strip()][:5]
+    if not bullets_en or not bullets_hi:
+        return None
+
+    ist_today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date().isoformat()
+    logger.info("Generated daily brief for %s (%d EN / %d HI bullets).", ist_today, len(bullets_en), len(bullets_hi))
+    return {
+        "brief_date": ist_today,
+        "bullets_en": bullets_en,
+        "bullets_hi": bullets_hi,
+    }
 
 
 class ProcessedJobItem(BaseModel):
