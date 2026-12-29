@@ -1,5 +1,8 @@
+"use client";
+
 import {
   ArrowRight,
+  Bookmark,
   Building2,
   CalendarClock,
   GraduationCap,
@@ -21,19 +24,20 @@ const UPDATE_TYPE_BADGE_STYLES: Record<JobUpdateType, string> = {
     "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-300",
 };
 
-function getDeadlineInfo(lastDate: string | null): {
+export function getDeadlineInfo(lastDate: string | null): {
   label: string;
+  diffDays: number;
+  countdownLabel: string;
   isClosingSoon: boolean;
   isExpired: boolean;
 } | null {
   if (!lastDate) return null;
 
-  const parsed = new Date(`${lastDate}T23:59:59+05:30`);
-  if (Number.isNaN(parsed.getTime())) return null;
+  const target = new Date(`${lastDate}T00:00:00`);
+  if (Number.isNaN(target.getTime())) return null;
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const target = new Date(`${lastDate}T00:00:00`);
   const diffDays = Math.ceil(
     (target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
   );
@@ -44,8 +48,16 @@ function getDeadlineInfo(lastDate: string | null): {
     year: "numeric",
   });
 
+  let countdownLabel = "";
+  if (diffDays === 0) countdownLabel = "Closes today";
+  else if (diffDays === 1) countdownLabel = "Closes in 1 day";
+  else if (diffDays > 1 && diffDays <= 5) countdownLabel = `Closes in ${diffDays} days`;
+  else if (diffDays < 0) countdownLabel = "Expired";
+
   return {
     label,
+    diffDays,
+    countdownLabel,
     isClosingSoon: diffDays >= 0 && diffDays <= 5,
     isExpired: diffDays < 0,
   };
@@ -53,14 +65,26 @@ function getDeadlineInfo(lastDate: string | null): {
 
 interface JobCardProps {
   job: GovtJob;
+  isBookmarked: boolean;
+  onToggleBookmark: (jobId: string) => void;
 }
 
-export function JobCard({ job }: JobCardProps) {
+export function JobCard({
+  job,
+  isBookmarked,
+  onToggleBookmark,
+}: JobCardProps) {
   const deadline = getDeadlineInfo(job.last_date);
 
   return (
-    <article className="flex h-full flex-col rounded-xl border border-stone-200/80 bg-white p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-stone-300 hover:shadow-md dark:border-zinc-800/80 dark:bg-zinc-900/90 dark:hover:border-zinc-700">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <article
+      className={`flex h-full flex-col rounded-xl border bg-white p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:bg-zinc-900/90 ${
+        deadline?.isExpired
+          ? "border-stone-200/70 opacity-75 dark:border-zinc-800/70"
+          : "border-stone-200/80 hover:border-stone-300 dark:border-zinc-800/80 dark:hover:border-zinc-700"
+      }`}
+    >
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${UPDATE_TYPE_BADGE_STYLES[job.update_type]}`}
@@ -73,12 +97,38 @@ export function JobCard({ job }: JobCardProps) {
           </span>
         </div>
 
-        {deadline?.isClosingSoon && (
-          <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 dark:border-rose-900/70 dark:bg-rose-950/60 dark:text-rose-300">
-            Closing Soon
-          </span>
-        )}
+        <button
+          type="button"
+          onClick={() => onToggleBookmark(job.id)}
+          aria-label={isBookmarked ? "Remove bookmark" : "Bookmark job"}
+          aria-pressed={isBookmarked}
+          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-colors ${
+            isBookmarked
+              ? "border-amber-300 bg-amber-50 text-amber-600 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-400"
+              : "border-stone-200 bg-white text-stone-400 hover:bg-stone-100 hover:text-stone-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+          }`}
+        >
+          <Bookmark
+            className="h-4 w-4"
+            fill={isBookmarked ? "currentColor" : "none"}
+          />
+        </button>
       </div>
+
+      {deadline && (deadline.isClosingSoon || deadline.isExpired) && (
+        <div className="mb-2.5">
+          {deadline.isClosingSoon ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 dark:border-rose-900/70 dark:bg-rose-950/60 dark:text-rose-300">
+              <CalendarClock className="h-3 w-3" />
+              {deadline.countdownLabel}
+            </span>
+          ) : (
+            <span className="inline-flex items-center rounded-full border border-stone-200 bg-stone-100 px-2.5 py-0.5 text-[11px] font-semibold text-stone-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
+              Expired
+            </span>
+          )}
+        </div>
+      )}
 
       <h3 className="mb-2 font-serif text-lg font-bold leading-snug text-stone-900 dark:text-zinc-50">
         {job.title}
