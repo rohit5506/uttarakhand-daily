@@ -24,6 +24,7 @@ from backend.db import (
     upsert_daily_brief,
     upsert_jobs,
 )
+from backend.notifier import format_daily_telegram_message, send_telegram_alert
 from backend.processor import (
     generate_daily_brief,
     process_articles,
@@ -50,7 +51,11 @@ def _dedupe_by_url(articles: list[RawArticle]) -> list[RawArticle]:
     return unique
 
 
-def run_ingestion(*, dry_run: bool = False, skip_images: bool = False) -> int:
+def run_ingestion(
+    *,
+    dry_run: bool = False,
+    skip_images: bool = False,
+) -> dict[str, object]:
     sources = get_default_sources(fetch_images=not skip_images)
     raw_articles: list[RawArticle] = []
 
@@ -63,7 +68,7 @@ def run_ingestion(*, dry_run: bool = False, skip_images: bool = False) -> int:
 
     if not raw_articles:
         logger.info("No recent articles found; exiting news pipeline.")
-        return 0
+        return {"count": 0, "articles": [], "daily_brief": None}
 
     if not dry_run:
         existing_urls = get_existing_urls([a.original_url for a in raw_articles])
@@ -81,7 +86,7 @@ def run_ingestion(*, dry_run: bool = False, skip_images: bool = False) -> int:
 
     if not new_candidates:
         logger.info("All fetched articles are already in Supabase; skipping Gemini call.")
-        return 0
+        return {"count": 0, "articles": [], "daily_brief": None}
 
     processed, developing_updates = process_articles(
         new_candidates,
@@ -89,7 +94,7 @@ def run_ingestion(*, dry_run: bool = False, skip_images: bool = False) -> int:
     )
     if not processed and not developing_updates:
         logger.info("No articles remained after Gemini processing.")
-        return 0
+        return {"count": 0, "articles": [], "daily_brief": None}
 
     daily_brief = generate_daily_brief(processed) if processed else None
 
@@ -105,7 +110,11 @@ def run_ingestion(*, dry_run: bool = False, skip_images: bool = False) -> int:
                 indent=2,
             )
         )
-        return len(processed)
+        return {
+            "count": len(processed),
+            "articles": processed,
+            "daily_brief": daily_brief,
+        }
 
     updated_developing_count = 0
     for upd in developing_updates:
@@ -122,17 +131,21 @@ def run_ingestion(*, dry_run: bool = False, skip_images: bool = False) -> int:
     if upserted_count > 0 or updated_developing_count > 0 or brief_saved:
         invalidate_news_and_brief_cache()
 
-    return upserted_count + updated_developing_count
+    return {
+        "count": upserted_count + updated_developing_count,
+        "articles": processed,
+        "daily_brief": daily_brief,
+    }
 
 
-def run_jobs_ingestion(*, dry_run: bool = False) -> int:
+def run_jobs_ingestion(*, dry_run: bool = False) -> dict[str, object]:
     source = JobsSource()
     logger.info("Fetching from source: %s", source.name)
     raw_jobs = source.fetch()
 
     if not raw_jobs:
         logger.info("No recent job updates found; exiting jobs pipeline.")
-        return 0
+        return {"count": 0, "govt_jobs": []}
 
     if not dry_run:
         existing_urls = get_existing_job_urls([j.apply_url for j in raw_jobs])
@@ -147,22 +160,22 @@ def run_jobs_ingestion(*, dry_run: bool = False) -> int:
 
     if not new_candidates:
         logger.info("All fetched job updates are already in Supabase; skipping Gemini call.")
-        return 0
+        return {"count": 0, "govt_jobs": []}
 
     processed = process_job_updates(new_candidates)
     if not processed:
         logger.info("No job updates remained after Gemini processing.")
-        return 0
+        return {"count": 0, "govt_jobs": []}
 
     if dry_run:
         print(json.dumps({"govt_jobs": processed}, ensure_ascii=False, indent=2))
-        return len(processed)
+        return {"count": len(processed), "govt_jobs": processed}
 
     upserted_count = upsert_jobs(processed)
     if upserted_count > 0:
         invalidate_jobs_cache()
 
-    return upserted_count
+    return {"count": upserted_count, "govt_jobs": processed}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -170,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Fetch and process items without writing to Supabase or clearing Redis.",
+        help="Fetch and process items without writing to Supabase, clearing Redis, or sending Telegram alerts.",
     )
     parser.add_argument(
         "--skip-images",
@@ -186,20 +199,42 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     had_error = False
+    news_articles: list[dict] = []
+    daily_brief: dict | None = None
+    govt_jobs: list[dict] = []
 
     if args.only in ("all", "news"):
         try:
-            run_ingestion(dry_run=args.dry_run, skip_images=args.skip_images)
+            news_result = run_ingestion(
+                dry_run=args.dry_run,
+                skip_images=args.skip_images,
+            )
+            news_articles = list(news_result.get("articles") or [])  # type: ignore[arg-type]
+            daily_brief = news_result.get("daily_brief")  # type: ignore[assignment]
         except Exception as exc:
             logger.exception("News ingestion pipeline failed: %s", exc)
             had_error = True
 
     if args.only in ("all", "jobs"):
         try:
-            run_jobs_ingestion(dry_run=args.dry_run)
+            jobs_result = run_jobs_ingestion(dry_run=args.dry_run)
+            govt_jobs = list(jobs_result.get("govt_jobs") or [])  # type: ignore[arg-type]
         except Exception as exc:
             logger.exception("Jobs ingestion pipeline failed: %s", exc)
             had_error = True
+
+    if daily_brief or news_articles or govt_jobs:
+        telegram_message = format_daily_telegram_message(
+            daily_brief=daily_brief,
+            articles=news_articles,
+            govt_jobs=govt_jobs,
+        )
+        if args.dry_run:
+            print("\n=== TELEGRAM MESSAGE PREVIEW ===")
+            print(telegram_message)
+            print("=== END TELEGRAM PREVIEW ===")
+        elif not had_error:
+            send_telegram_alert(telegram_message)
 
     return 1 if had_error else 0
 

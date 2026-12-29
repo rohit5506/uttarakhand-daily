@@ -196,3 +196,15 @@ def get_upstash_redis_token() -> str:
 
 def get_gemini_api_key() -> str:
     return os.getenv("GEMINI_API_KEY") or ""
+
+
+def get_telegram_bot_token() -> str:
+    return (os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
+
+
+def get_telegram_chat_id() -> str:
+    return (os.getenv("TELEGRAM_CHAT_ID") or "").strip()
+
+
+def get_site_url() -> str:
+    return (os.getenv("SITE_URL") or "").strip().rstrip("/")
