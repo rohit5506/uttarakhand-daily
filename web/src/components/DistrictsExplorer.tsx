@@ -11,6 +11,7 @@ import type { Article, ArticlesApiResponse, Lang } from "@/lib/types";
 import { ArticleGrid } from "./ArticleGrid";
 import { ArticleModal } from "./ArticleModal";
 import { Navbar } from "./Navbar";
+import { UttarakhandMap } from "./UttarakhandMap";
 
 const GARHWAL_DISTRICTS = [
   "Chamoli",
@@ -162,6 +163,15 @@ export function DistrictsExplorer() {
               ? "गढ़वाल और कुमाऊं के किसी भी जिले को चुनकर ताज़ा खबरें देखें।"
               : "Browse live Uttarakhand Daily coverage across Garhwal and Kumaon divisions."}
           </p>
+        </div>
+
+        <div className="mb-8">
+          <UttarakhandMap
+            counts={counts}
+            selectedDistrict={selectedDistrict}
+            onSelectDistrict={loadDistrictArticles}
+            lang={lang}
+          />
         </div>
 
         <div className="space-y-8">

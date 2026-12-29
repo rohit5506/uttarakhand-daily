@@ -1,6 +1,14 @@
 "use client";
 
-import { AlertCircle, ChevronDown, ChevronUp, Newspaper, RefreshCw } from "lucide-react";
+import {
+  AlertCircle,
+  ChevronDown,
+  ChevronUp,
+  MapPin,
+  Newspaper,
+  RefreshCw,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type {
@@ -16,11 +24,16 @@ import { CategoryPills } from "./CategoryPills";
 import { DailyBriefCard } from "./DailyBriefCard";
 import { HeroCard } from "./HeroCard";
 import { Navbar } from "./Navbar";
+import { UttarakhandMap } from "./UttarakhandMap";
+import { WeatherStrip } from "./WeatherStrip";
 
 const HOME_GRID_PREVIEW_COUNT = 6;
 
 export function NewsFeed() {
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>("All");
+  const [selectedDistrict, setSelectedDistrict] = useState<string | null>(null);
+  const [districtCounts, setDistrictCounts] = useState<Record<string, number>>({});
+  const [showMapSection, setShowMapSection] = useState(true);
   const [searchInput, setSearchInput] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [lang, setLang] = useState<Lang>("en");
@@ -42,13 +55,22 @@ export function NewsFeed() {
   }, [searchInput]);
 
   const fetchArticles = useCallback(
-    async (category: CategoryFilter, query: string, signal?: AbortSignal) => {
+    async (
+      category: CategoryFilter,
+      query: string,
+      district: string | null,
+      signal?: AbortSignal
+    ) => {
       setLoading(true);
       setError(null);
 
       try {
         const params = new URLSearchParams();
-        if (category !== "All") params.set("category", category);
+        if (district) {
+          params.set("district", district);
+        } else if (category !== "All") {
+          params.set("category", category);
+        }
         if (query) params.set("q", query);
 
         const url = `/api/articles${params.toString() ? `?${params.toString()}` : ""}`;
@@ -63,7 +85,7 @@ export function NewsFeed() {
         setArticles(fetched);
 
         // Record category counts whenever loading the full unfiltered feed
-        if (category === "All" && !query) {
+        if (category === "All" && !query && !district) {
           const counts: Partial<Record<CategoryFilter, number>> = {
             All: fetched.length,
             "Haldwani Local": fetched.filter((i) => Boolean(i.is_local_haldwani)).length,
@@ -113,14 +135,40 @@ export function NewsFeed() {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
+    fetch("/api/districts")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.counts) {
+          setDistrictCounts(data.counts as Record<string, number>);
+        }
+      })
+      .catch(() => {
+        // Optional widget; ignore errors
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     const controller = new AbortController();
-    fetchArticles(activeCategory, debouncedQuery, controller.signal);
+    fetchArticles(activeCategory, debouncedQuery, selectedDistrict, controller.signal);
     return () => controller.abort();
-  }, [activeCategory, debouncedQuery, fetchArticles]);
+  }, [activeCategory, debouncedQuery, selectedDistrict, fetchArticles]);
 
   const handleCategoryChange = (category: CategoryFilter) => {
     setActiveCategory(category);
+    setSelectedDistrict(null);
     setShowAllOnHome(false);
+  };
+
+  const handleDistrictSelect = (district: string) => {
+    setSelectedDistrict((prev) => (prev === district ? null : district));
+    setActiveCategory("All");
+    setShowAllOnHome(false);
+    const el = document.getElementById("news-feed-section");
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   // Pick the first article with a thumbnail for the Featured Hero slot so the
@@ -149,7 +197,10 @@ export function NewsFeed() {
     const rest = articles.filter((_, idx) => idx !== chosenHeroIdx);
 
     const shouldTrimHome =
-      activeCategory === "All" && !debouncedQuery && !showAllOnHome;
+      activeCategory === "All" &&
+      !debouncedQuery &&
+      !selectedDistrict &&
+      !showAllOnHome;
     const visibleGrid = shouldTrimHome
       ? rest.slice(0, HOME_GRID_PREVIEW_COUNT)
       : rest;
@@ -159,7 +210,7 @@ export function NewsFeed() {
       gridArticles: visibleGrid,
       hiddenCount: rest.length - visibleGrid.length,
     };
-  }, [articles, activeCategory, debouncedQuery, showAllOnHome]);
+  }, [articles, activeCategory, debouncedQuery, selectedDistrict, showAllOnHome]);
 
   return (
     <div className="flex min-h-screen flex-col bg-stone-50 text-stone-900 dark:bg-zinc-950 dark:text-zinc-100">
@@ -171,11 +222,16 @@ export function NewsFeed() {
       />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
-        {activeCategory === "All" && !debouncedQuery && (
+        <WeatherStrip lang={lang} />
+
+        {activeCategory === "All" && !debouncedQuery && !selectedDistrict && (
           <DailyBriefCard brief={brief} lang={lang} />
         )}
 
-        <div className="mb-8 flex flex-col gap-3 border-b border-stone-200/80 pb-4 dark:border-zinc-800/80 sm:flex-row sm:items-center sm:justify-between">
+        <div
+          id="news-feed-section"
+          className="mb-8 flex flex-col gap-3 border-b border-stone-200/80 pb-4 dark:border-zinc-800/80 sm:flex-row sm:items-center sm:justify-between"
+        >
           <CategoryPills
             activeCategory={activeCategory}
             onSelect={handleCategoryChange}
@@ -190,6 +246,27 @@ export function NewsFeed() {
           )}
         </div>
 
+        {selectedDistrict && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-3 text-sm dark:border-emerald-900/60 dark:bg-emerald-950/30">
+            <div className="flex items-center gap-2 font-medium text-emerald-900 dark:text-emerald-200">
+              <MapPin className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+              <span>
+                {lang === "hi"
+                  ? `${selectedDistrict} की खबरें दिखाई जा रही हैं`
+                  : `Showing news for ${selectedDistrict}`}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedDistrict(null)}
+              className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-white px-3 py-1 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 dark:border-emerald-700 dark:bg-zinc-900 dark:text-emerald-300 dark:hover:bg-emerald-900/40"
+            >
+              <X className="h-3 w-3" />
+              {lang === "hi" ? "फ़िल्टर हटाएं" : "Clear Filter"}
+            </button>
+          </div>
+        )}
+
         {loading && <FeedSkeleton />}
 
         {!loading && error && (
@@ -203,7 +280,9 @@ export function NewsFeed() {
             </p>
             <button
               type="button"
-              onClick={() => fetchArticles(activeCategory, debouncedQuery)}
+              onClick={() =>
+                fetchArticles(activeCategory, debouncedQuery, selectedDistrict)
+              }
               className="inline-flex items-center gap-2 rounded-full border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 dark:border-red-800 dark:bg-zinc-900 dark:text-red-300 dark:hover:bg-red-950/50"
             >
               <RefreshCw className="h-4 w-4" />
@@ -239,29 +318,63 @@ export function NewsFeed() {
               lang={lang}
             />
 
-            {activeCategory === "All" && !debouncedQuery && articles.length > HOME_GRID_PREVIEW_COUNT + 1 && (
-              <div className="flex justify-center pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAllOnHome((prev) => !prev)}
-                  className="inline-flex items-center gap-2 rounded-full border border-stone-300 bg-white px-6 py-2.5 text-sm font-medium text-stone-700 transition-colors hover:border-stone-400 hover:bg-stone-100 hover:text-stone-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-600 dark:hover:bg-zinc-800"
-                >
-                  {showAllOnHome ? (
-                    <>
-                      Show fewer stories
-                      <ChevronUp className="h-4 w-4" />
-                    </>
-                  ) : (
-                    <>
-                      View {hiddenCount} more stories
-                      <ChevronDown className="h-4 w-4" />
-                    </>
-                  )}
-                </button>
-              </div>
-            )}
+            {activeCategory === "All" &&
+              !debouncedQuery &&
+              !selectedDistrict &&
+              articles.length > HOME_GRID_PREVIEW_COUNT + 1 && (
+                <div className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowAllOnHome((prev) => !prev)}
+                    className="inline-flex items-center gap-2 rounded-full border border-stone-300 bg-white px-6 py-2.5 text-sm font-medium text-stone-700 transition-colors hover:border-stone-400 hover:bg-stone-100 hover:text-stone-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-600 dark:hover:bg-zinc-800"
+                  >
+                    {showAllOnHome ? (
+                      <>
+                        Show fewer stories
+                        <ChevronUp className="h-4 w-4" />
+                      </>
+                    ) : (
+                      <>
+                        View {hiddenCount} more stories
+                        <ChevronDown className="h-4 w-4" />
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
           </div>
         )}
+
+        {/* Explore by District interactive map section */}
+        <section className="mt-14 border-t border-stone-200/80 pt-10 dark:border-zinc-800/80">
+          <div className="mb-5 flex items-center justify-between gap-4">
+            <div>
+              <h2 className="font-serif text-2xl font-bold tracking-tight text-stone-900 dark:text-zinc-50">
+                {lang === "hi" ? "जिले के अनुसार पढ़ें" : "Explore by District"}
+              </h2>
+              <p className="mt-1 text-sm text-stone-600 dark:text-zinc-400">
+                {lang === "hi"
+                  ? "उत्तराखंड के किसी भी जिले पर क्लिक करके उसकी ताज़ा खबरें पढ़ें।"
+                  : "Click any of Uttarakhand's 13 districts to filter live stories."}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowMapSection((prev) => !prev)}
+              className="shrink-0 rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-medium text-stone-600 hover:bg-stone-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              {showMapSection ? "Hide Map" : "Show Map"}
+            </button>
+          </div>
+          {showMapSection && (
+            <UttarakhandMap
+              counts={districtCounts}
+              selectedDistrict={selectedDistrict}
+              onSelectDistrict={handleDistrictSelect}
+              lang={lang}
+            />
+          )}
+        </section>
       </main>
 
       <footer className="mt-16 border-t border-stone-200/80 py-8 text-center text-xs text-stone-500 dark:border-zinc-800/80 dark:text-zinc-500">
