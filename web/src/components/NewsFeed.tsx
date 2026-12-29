@@ -33,7 +33,7 @@ export function NewsFeed() {
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>("All");
   const [selectedDistrict, setSelectedDistrict] = useState<string | null>(null);
   const [districtCounts, setDistrictCounts] = useState<Record<string, number>>({});
-  const [showMapSection, setShowMapSection] = useState(true);
+  const [showMapSection, setShowMapSection] = useState(false);
   const [searchInput, setSearchInput] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [lang, setLang] = useState<Lang>("en");
@@ -167,8 +167,7 @@ export function NewsFeed() {
     setSelectedDistrict((prev) => (prev === district ? null : district));
     setActiveCategory("All");
     setShowAllOnHome(false);
-    const el = document.getElementById("news-feed-section");
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    setShowMapSection(false);
   };
 
   // Pick the first article with a thumbnail for the Featured Hero slot so the
@@ -230,7 +229,7 @@ export function NewsFeed() {
 
         <div
           id="news-feed-section"
-          className="mb-8 flex flex-col gap-3 border-b border-stone-200/80 pb-4 dark:border-zinc-800/80 sm:flex-row sm:items-center sm:justify-between"
+          className="mb-4 flex flex-col gap-3 border-b border-stone-200/80 pb-4 dark:border-zinc-800/80 sm:flex-row sm:items-center sm:justify-between"
         >
           <CategoryPills
             activeCategory={activeCategory}
@@ -245,6 +244,57 @@ export function NewsFeed() {
             </p>
           )}
         </div>
+
+        {/* Collapsible Explore by District bar in the middle */}
+        <section className="mb-6 overflow-hidden rounded-xl border border-stone-200/80 bg-white dark:border-zinc-800/80 dark:bg-zinc-900/80">
+          <button
+            type="button"
+            onClick={() => setShowMapSection((prev) => !prev)}
+            aria-expanded={showMapSection}
+            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-stone-50 dark:hover:bg-zinc-800/50"
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <MapPin className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+              <span className="text-sm font-semibold text-stone-900 dark:text-zinc-100">
+                {lang === "hi" ? "जिले के अनुसार पढ़ें" : "Explore by District"}
+              </span>
+              <span className="hidden truncate text-xs text-stone-500 dark:text-zinc-400 sm:inline">
+                {selectedDistrict
+                  ? lang === "hi"
+                    ? `· ${selectedDistrict} चुना गया`
+                    : `· ${selectedDistrict} selected`
+                  : lang === "hi"
+                    ? "· उत्तराखंड के 13 जिले"
+                    : "· 13 Uttarakhand districts"}
+              </span>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+              {showMapSection
+                ? lang === "hi"
+                  ? "मैप छुपाएं"
+                  : "Hide Map"
+                : lang === "hi"
+                  ? "मैप खोलें"
+                  : "Expand Map"}
+              {showMapSection ? (
+                <ChevronUp className="h-4 w-4" />
+              ) : (
+                <ChevronDown className="h-4 w-4" />
+              )}
+            </span>
+          </button>
+
+          {showMapSection && (
+            <div className="border-t border-stone-200/80 p-3 dark:border-zinc-800/80 sm:p-4">
+              <UttarakhandMap
+                counts={districtCounts}
+                selectedDistrict={selectedDistrict}
+                onSelectDistrict={handleDistrictSelect}
+                lang={lang}
+              />
+            </div>
+          )}
+        </section>
 
         {selectedDistrict && (
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-3 text-sm dark:border-emerald-900/60 dark:bg-emerald-950/30">
@@ -344,37 +394,6 @@ export function NewsFeed() {
               )}
           </div>
         )}
-
-        {/* Explore by District interactive map section */}
-        <section className="mt-14 border-t border-stone-200/80 pt-10 dark:border-zinc-800/80">
-          <div className="mb-5 flex items-center justify-between gap-4">
-            <div>
-              <h2 className="font-serif text-2xl font-bold tracking-tight text-stone-900 dark:text-zinc-50">
-                {lang === "hi" ? "जिले के अनुसार पढ़ें" : "Explore by District"}
-              </h2>
-              <p className="mt-1 text-sm text-stone-600 dark:text-zinc-400">
-                {lang === "hi"
-                  ? "उत्तराखंड के किसी भी जिले पर क्लिक करके उसकी ताज़ा खबरें पढ़ें।"
-                  : "Click any of Uttarakhand's 13 districts to filter live stories."}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowMapSection((prev) => !prev)}
-              className="shrink-0 rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-medium text-stone-600 hover:bg-stone-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-            >
-              {showMapSection ? "Hide Map" : "Show Map"}
-            </button>
-          </div>
-          {showMapSection && (
-            <UttarakhandMap
-              counts={districtCounts}
-              selectedDistrict={selectedDistrict}
-              onSelectDistrict={handleDistrictSelect}
-              lang={lang}
-            />
-          )}
-        </section>
       </main>
 
       <footer className="mt-16 border-t border-stone-200/80 py-8 text-center text-xs text-stone-500 dark:border-zinc-800/80 dark:text-zinc-500">

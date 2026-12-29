@@ -18,7 +18,6 @@ interface NavbarProps {
 
 const NAV_ITEMS = [
   { href: "/", label: "News" },
-  { href: "/districts", label: "Districts" },
   { href: "/jobs", label: "Govt Jobs" },
 ] as const;
 
