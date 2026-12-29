@@ -1,6 +1,5 @@
 "use client";
 
-import { MapPin } from "lucide-react";
 import { useState } from "react";
 
 import type { Lang } from "@/lib/types";
@@ -171,10 +170,10 @@ export function UttarakhandMap({
 
   return (
     <div className="space-y-4">
-      {/* Desktop interactive SVG map */}
-      <div className="relative hidden overflow-hidden rounded-2xl border border-stone-200/80 bg-white p-4 shadow-sm dark:border-zinc-800/80 dark:bg-zinc-900/80 md:block sm:p-6">
-        <div className="mb-3 flex items-center justify-between text-xs text-stone-500 dark:text-zinc-400">
-          <div className="flex items-center gap-4">
+      {/* Interactive SVG map shown identically on desktop and mobile */}
+      <div className="relative overflow-hidden rounded-2xl border border-stone-200/80 bg-white p-2.5 shadow-sm dark:border-zinc-800/80 dark:bg-zinc-900/80 sm:p-5">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-500 dark:text-zinc-400 sm:mb-3 sm:text-xs">
+          <div className="flex items-center gap-3">
             <span className="font-semibold uppercase tracking-wider text-stone-600 dark:text-zinc-300">
               {lang === "hi" ? "गढ़वाल मंडल" : "Garhwal"}
             </span>
@@ -183,7 +182,7 @@ export function UttarakhandMap({
               {lang === "hi" ? "कुमाऊं मंडल" : "Kumaon"}
             </span>
           </div>
-          <div className="flex items-center gap-2 text-[11px]">
+          <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px]">
             <span>{lang === "hi" ? "कम" : "0"}</span>
             <span className="h-2.5 w-2.5 rounded-sm bg-stone-200 dark:bg-zinc-800" />
             <span className="h-2.5 w-2.5 rounded-sm bg-emerald-100 dark:bg-emerald-900/70" />
@@ -195,7 +194,7 @@ export function UttarakhandMap({
 
         <svg
           viewBox="0 0 650 470"
-          className="mx-auto h-auto w-full max-w-3xl select-none"
+          className="mx-auto h-auto w-full max-w-3xl select-none touch-manipulation"
           role="img"
           aria-label="Interactive map of Uttarakhand's 13 districts"
         >
@@ -215,7 +214,7 @@ export function UttarakhandMap({
               >
                 <path
                   d={district.path}
-                  strokeWidth={isSelected || isHovered ? 2.5 : 1.75}
+                  strokeWidth={isSelected || isHovered ? 2.75 : 1.75}
                   className={`transition-all duration-150 ${getHeatFillClass(
                     count,
                     isSelected
@@ -225,7 +224,7 @@ export function UttarakhandMap({
                   x={district.cx}
                   y={district.cy - 4}
                   textAnchor="middle"
-                  className={`pointer-events-none text-[11px] font-semibold ${getLabelClass(
+                  className={`pointer-events-none text-[12px] font-semibold sm:text-[11px] ${getLabelClass(
                     count,
                     isSelected
                   )}`}
@@ -234,9 +233,9 @@ export function UttarakhandMap({
                 </text>
                 <text
                   x={district.cx}
-                  y={district.cy + 11}
+                  y={district.cy + 12}
                   textAnchor="middle"
-                  className={`pointer-events-none text-[10px] font-medium opacity-85 ${getLabelClass(
+                  className={`pointer-events-none text-[11px] font-medium opacity-90 sm:text-[10px] ${getLabelClass(
                     count,
                     isSelected
                   )}`}
@@ -248,9 +247,9 @@ export function UttarakhandMap({
           })}
         </svg>
 
-        {/* Hover tooltip banner */}
+        {/* Hover tooltip banner (desktop) */}
         {hovered && (
-          <div className="pointer-events-none absolute right-5 top-14 rounded-xl border border-stone-200 bg-white/95 px-3.5 py-2 text-xs shadow-md backdrop-blur-sm dark:border-zinc-700 dark:bg-zinc-900/95">
+          <div className="pointer-events-none absolute right-5 top-14 hidden rounded-xl border border-stone-200 bg-white/95 px-3.5 py-2 text-xs shadow-md backdrop-blur-sm dark:border-zinc-700 dark:bg-zinc-900/95 sm:block">
             <div className="font-serif text-sm font-bold text-stone-900 dark:text-zinc-50">
               {hovered.name}
             </div>
@@ -263,34 +262,6 @@ export function UttarakhandMap({
             </div>
           </div>
         )}
-      </div>
-
-      {/* Mobile-friendly 13-district grid fallback */}
-      <div className="grid grid-cols-2 gap-2.5 md:hidden">
-        {DISTRICT_SHAPES.map((district) => {
-          const count = counts[district.name] ?? 0;
-          const isSelected = selectedDistrict === district.name;
-          return (
-            <button
-              key={district.name}
-              type="button"
-              onClick={() => onSelectDistrict(district.name)}
-              className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs transition-colors ${
-                isSelected
-                  ? "border-emerald-600 bg-emerald-50 text-emerald-900 dark:border-emerald-500 dark:bg-emerald-950/60 dark:text-emerald-100"
-                  : "border-stone-200 bg-white text-stone-800 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
-              }`}
-            >
-              <span className="inline-flex min-w-0 items-center gap-1.5 font-medium">
-                <MapPin className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                <span className="truncate">{district.shortLabel}</span>
-              </span>
-              <span className="ml-2 rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-stone-700 dark:bg-zinc-800 dark:text-zinc-300">
-                {count}
-              </span>
-            </button>
-          );
-        })}
       </div>
     </div>
   );
