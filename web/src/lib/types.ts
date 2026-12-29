@@ -1,3 +1,22 @@
+export const UTTARAKHAND_DISTRICTS = [
+  "Almora",
+  "Bageshwar",
+  "Chamoli",
+  "Champawat",
+  "Dehradun",
+  "Haridwar",
+  "Nainital",
+  "Pauri Garhwal",
+  "Pithoragarh",
+  "Rudraprayag",
+  "Tehri Garhwal",
+  "Udham Singh Nagar",
+  "Uttarkashi",
+] as const;
+
+export type UttarakhandDistrict = (typeof UTTARAKHAND_DISTRICTS)[number];
+export type Lang = "en" | "hi";
+
 export const CATEGORIES = [
   "Government",
   "Good News",

@@ -7,10 +7,13 @@ import type {
   Article,
   ArticlesApiResponse,
   CategoryFilter,
+  DailyBrief,
+  Lang,
 } from "@/lib/types";
 import { ArticleGrid, FeedSkeleton } from "./ArticleGrid";
 import { ArticleModal } from "./ArticleModal";
 import { CategoryPills } from "./CategoryPills";
+import { DailyBriefCard } from "./DailyBriefCard";
 import { HeroCard } from "./HeroCard";
 import { Navbar } from "./Navbar";
 
@@ -20,6 +23,8 @@ export function NewsFeed() {
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>("All");
   const [searchInput, setSearchInput] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [lang, setLang] = useState<Lang>("en");
+  const [brief, setBrief] = useState<DailyBrief | null>(null);
   const [articles, setArticles] = useState<Article[]>([]);
   const [allArticlesCountByCategory, setAllArticlesCountByCategory] = useState<
     Partial<Record<CategoryFilter, number>>
@@ -83,6 +88,31 @@ export function NewsFeed() {
   );
 
   useEffect(() => {
+    const stored = typeof window !== "undefined" ? localStorage.getItem("uk_lang") : null;
+    if (stored === "hi" || stored === "en") setLang(stored);
+  }, []);
+
+  const handleLangChange = (next: Lang) => {
+    setLang(next);
+    if (typeof window !== "undefined") localStorage.setItem("uk_lang", next);
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/brief")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.brief) setBrief(data.brief as DailyBrief);
+      })
+      .catch(() => {
+        // Brief is optional; silently ignore network errors
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     const controller = new AbortController();
     fetchArticles(activeCategory, debouncedQuery, controller.signal);
     return () => controller.abort();
@@ -133,9 +163,18 @@ export function NewsFeed() {
 
   return (
     <div className="flex min-h-screen flex-col bg-stone-50 text-stone-900 dark:bg-zinc-950 dark:text-zinc-100">
-      <Navbar searchQuery={searchInput} onSearchChange={setSearchInput} />
+      <Navbar
+        searchQuery={searchInput}
+        onSearchChange={setSearchInput}
+        lang={lang}
+        onLangChange={handleLangChange}
+      />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        {activeCategory === "All" && !debouncedQuery && (
+          <DailyBriefCard brief={brief} lang={lang} />
+        )}
+
         <div className="mb-8 flex flex-col gap-3 border-b border-stone-200/80 pb-4 dark:border-zinc-800/80 sm:flex-row sm:items-center sm:justify-between">
           <CategoryPills
             activeCategory={activeCategory}
@@ -189,10 +228,15 @@ export function NewsFeed() {
 
         {!loading && !error && heroArticle && (
           <div className="space-y-10">
-            <HeroCard article={heroArticle} onSelect={setSelectedArticle} />
+            <HeroCard
+              article={heroArticle}
+              onSelect={setSelectedArticle}
+              lang={lang}
+            />
             <ArticleGrid
               articles={gridArticles}
               onSelectArticle={setSelectedArticle}
+              lang={lang}
             />
 
             {activeCategory === "All" && !debouncedQuery && articles.length > HOME_GRID_PREVIEW_COUNT + 1 && (
@@ -230,6 +274,7 @@ export function NewsFeed() {
       <ArticleModal
         article={selectedArticle}
         onClose={() => setSelectedArticle(null)}
+        lang={lang}
       />
     </div>
   );

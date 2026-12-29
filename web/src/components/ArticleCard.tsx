@@ -3,7 +3,7 @@
 import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 
-import { formatRelativeTime, type Article } from "@/lib/types";
+import { formatRelativeTime, type Article, type Lang } from "@/lib/types";
 import {
   CategoryEyebrow,
   getCategoryFallbackBg,
@@ -13,11 +13,16 @@ import {
 interface ArticleCardProps {
   article: Article;
   onSelect: (article: Article) => void;
+  lang?: Lang;
 }
 
-export function ArticleCard({ article, onSelect }: ArticleCardProps) {
+export function ArticleCard({ article, onSelect, lang = "en" }: ArticleCardProps) {
   const [imageError, setImageError] = useState(false);
   const showImage = Boolean(article.image_url) && !imageError;
+  const displayHeadline =
+    lang === "hi" && article.headline_hi ? article.headline_hi : article.headline;
+  const displaySummary =
+    lang === "hi" && article.summary_hi ? article.summary_hi : article.summary;
 
   return (
     <button
@@ -69,11 +74,11 @@ export function ArticleCard({ article, onSelect }: ArticleCardProps) {
         </div>
 
         <h3 className="mb-2 line-clamp-2 font-serif text-[1.1rem] font-bold leading-snug text-stone-900 transition-colors group-hover:text-emerald-800 dark:text-zinc-50 dark:group-hover:text-emerald-400">
-          {article.headline}
+          {displayHeadline}
         </h3>
 
         <p className="mb-5 line-clamp-2 flex-1 text-sm leading-relaxed text-stone-600 dark:text-zinc-400">
-          {article.summary}
+          {displaySummary}
         </p>
 
         <div className="mt-auto flex items-center justify-between border-t border-stone-100 pt-3 text-xs text-stone-500 dark:border-zinc-800/80 dark:text-zinc-500">

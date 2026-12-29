@@ -91,12 +91,19 @@ function sanitizeSearchTerm(raw: string): string {
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const category = normalizeCategory(searchParams.get("category"));
+  const district = (searchParams.get("district") || "").trim().slice(0, 50);
   const rawQuery = searchParams.get("q") || "";
   const query = sanitizeSearchTerm(rawQuery);
   const hasSearch = query.length > 0;
+  const hasDistrict = district.length > 0;
 
   if (!isSupabaseConfigured()) {
-    const articles = filterMockArticles(category, query);
+    let articles = filterMockArticles(category, query);
+    if (hasDistrict) {
+      articles = articles.filter(
+        (a) => a.district.toLowerCase() === district.toLowerCase()
+      );
+    }
     const body: ArticlesApiResponse = {
       articles,
       cache: "BYPASS",
@@ -114,7 +121,9 @@ export async function GET(request: NextRequest) {
   try {
     // 1. Live search bypasses Redis to keep cache keys bounded.
     if (!hasSearch) {
-      const cacheKey = buildFeedCacheKey(category === "All" ? null : category);
+      const cacheKey = hasDistrict
+        ? `feed:district:${district.toLowerCase().replace(/\s+/g, "-")}`
+        : buildFeedCacheKey(category === "All" ? null : category);
       const cached = await redisGet<Article[]>(cacheKey);
 
       if (cached) {
@@ -139,7 +148,9 @@ export async function GET(request: NextRequest) {
         .order("published_at", { ascending: false })
         .limit(DEFAULT_LIMIT);
 
-      if (category === "Haldwani Local") {
+      if (hasDistrict) {
+        dbQuery = dbQuery.eq("district", district);
+      } else if (category === "Haldwani Local") {
         dbQuery = dbQuery.eq("is_local_haldwani", true);
       } else if (category !== "All") {
         dbQuery = dbQuery.eq("category", category);

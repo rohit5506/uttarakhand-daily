@@ -1,12 +1,17 @@
-import type { Article } from "@/lib/types";
+import type { Article, Lang } from "@/lib/types";
 import { ArticleCard } from "./ArticleCard";
 
 interface ArticleGridProps {
   articles: Article[];
   onSelectArticle: (article: Article) => void;
+  lang?: Lang;
 }
 
-export function ArticleGrid({ articles, onSelectArticle }: ArticleGridProps) {
+export function ArticleGrid({
+  articles,
+  onSelectArticle,
+  lang = "en",
+}: ArticleGridProps) {
   if (articles.length === 0) return null;
 
   return (
@@ -16,6 +21,7 @@ export function ArticleGrid({ articles, onSelectArticle }: ArticleGridProps) {
           key={article.id}
           article={article}
           onSelect={onSelectArticle}
+          lang={lang}
         />
       ))}
     </div>

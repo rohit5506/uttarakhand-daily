@@ -3,7 +3,7 @@
 import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 
-import { formatRelativeTime, type Article } from "@/lib/types";
+import { formatRelativeTime, type Article, type Lang } from "@/lib/types";
 import {
   CategoryEyebrow,
   getCategoryFallbackBg,
@@ -13,11 +13,16 @@ import {
 interface HeroCardProps {
   article: Article;
   onSelect: (article: Article) => void;
+  lang?: Lang;
 }
 
-export function HeroCard({ article, onSelect }: HeroCardProps) {
+export function HeroCard({ article, onSelect, lang = "en" }: HeroCardProps) {
   const [imageError, setImageError] = useState(false);
   const showImage = Boolean(article.image_url) && !imageError;
+  const displayHeadline =
+    lang === "hi" && article.headline_hi ? article.headline_hi : article.headline;
+  const displaySummary =
+    lang === "hi" && article.summary_hi ? article.summary_hi : article.summary;
 
   return (
     <button
@@ -77,11 +82,11 @@ export function HeroCard({ article, onSelect }: HeroCardProps) {
           </div>
 
           <h2 className="font-serif text-2xl font-bold leading-[1.2] tracking-tight text-stone-900 transition-colors group-hover:text-emerald-800 dark:text-zinc-50 dark:group-hover:text-emerald-400 sm:text-[1.95rem]">
-            {article.headline}
+            {displayHeadline}
           </h2>
 
           <p className="line-clamp-4 text-[15px] leading-relaxed text-stone-600 dark:text-zinc-300">
-            {article.summary}
+            {displaySummary}
           </p>
         </div>
 

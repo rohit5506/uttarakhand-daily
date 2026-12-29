@@ -10,12 +10,13 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { formatRelativeTime, type Article } from "@/lib/types";
+import { formatRelativeTime, type Article, type Lang } from "@/lib/types";
 import { CategoryBadge } from "./CategoryBadge";
 
 interface ArticleModalProps {
   article: Article | null;
   onClose: () => void;
+  lang?: Lang;
 }
 
 function formatPublishedIST(isoDate: string): string {
@@ -35,7 +36,11 @@ function formatPublishedIST(isoDate: string): string {
   return `${formatted} IST`;
 }
 
-export function ArticleModal({ article, onClose }: ArticleModalProps) {
+export function ArticleModal({
+  article,
+  onClose,
+  lang = "en",
+}: ArticleModalProps) {
   const [imageError, setImageError] = useState(false);
   const titleId = useId();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -69,6 +74,10 @@ export function ArticleModal({ article, onClose }: ArticleModalProps) {
   const showImage = Boolean(article.image_url) && !imageError;
   const formattedDate = formatPublishedIST(article.published_at);
   const relativeTime = formatRelativeTime(article.published_at);
+  const displayHeadline =
+    lang === "hi" && article.headline_hi ? article.headline_hi : article.headline;
+  const displaySummary =
+    lang === "hi" && article.summary_hi ? article.summary_hi : article.summary;
 
   return (
     <div
@@ -130,7 +139,7 @@ export function ArticleModal({ article, onClose }: ArticleModalProps) {
               id={titleId}
               className="font-serif text-2xl font-bold leading-snug tracking-tight text-stone-900 dark:text-zinc-50 sm:text-3xl"
             >
-              {article.headline}
+              {displayHeadline}
             </h2>
 
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-y border-stone-100 py-3 text-xs text-stone-500 dark:border-zinc-800 dark:text-zinc-400">
@@ -155,7 +164,7 @@ export function ArticleModal({ article, onClose }: ArticleModalProps) {
             </div>
 
             <p className="text-base leading-relaxed text-stone-700 dark:text-zinc-300">
-              {article.summary}
+              {displaySummary}
             </p>
 
             <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
