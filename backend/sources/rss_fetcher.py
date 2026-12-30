@@ -195,12 +195,14 @@ class GoogleNewsRSSSource(NewsSource):
         self._feeds = feeds
         self._max_items_per_feed = max_items_per_feed
         self._fetch_images = fetch_images
+        self.failed_sources: list[str] = []
 
     @property
     def name(self) -> str:
         return "Google News RSS (EN/HI)"
 
     def fetch(self) -> list[RawArticle]:
+        self.failed_sources = []
         cutoff = datetime.now(timezone.utc) - timedelta(hours=48)
         candidates: list[RawArticle] = []
 
@@ -220,6 +222,7 @@ class GoogleNewsRSSSource(NewsSource):
                 parsed = feedparser.parse(resp.content)
             except httpx.HTTPError as exc:
                 logger.warning("Failed to fetch %s: %s", feed_name, exc)
+                self.failed_sources.append(feed_name)
                 continue
 
             entries = (parsed.entries or [])[: self._max_items_per_feed]

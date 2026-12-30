@@ -132,7 +132,11 @@ class JobsSource:
 
     name = "Uttarakhand Govt Jobs (RSS + UKSSSC)"
 
+    def __init__(self) -> None:
+        self.failed_sources: list[str] = []
+
     def fetch(self) -> list[RawJobUpdate]:
+        self.failed_sources = []
         items: list[RawJobUpdate] = []
         items.extend(self._fetch_rss())
         items.extend(self._fetch_uksssc_portal())
@@ -166,6 +170,7 @@ class JobsSource:
                 parsed = feedparser.parse(resp.content)
             except httpx.HTTPError as exc:
                 logger.warning("Failed to fetch %s: %s", feed_name, exc)
+                self.failed_sources.append(feed_name)
                 continue
 
             entries = (parsed.entries or [])[:MAX_JOB_ITEMS_PER_FEED]
@@ -270,6 +275,7 @@ class JobsSource:
 
             logger.info("Scraped %d notices from UKSSSC official portal.", len(notices))
         except Exception as exc:
+            self.failed_sources.append("UKSSSC Official Portal")
             logger.warning(
                 "UKSSSC portal scrape skipped safely (%s): %s",
                 UKSSSC_NOTIFICATIONS_URL,

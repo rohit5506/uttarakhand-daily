@@ -144,3 +144,30 @@ CREATE POLICY "Allow public read access to daily_briefs"
     FOR SELECT
     TO anon, authenticated
     USING (true);
+
+-- Pipeline Execution & Health Logs (Admin / Service Role ONLY)
+CREATE TABLE IF NOT EXISTS public.pipeline_runs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    started_at TIMESTAMPTZ NOT NULL,
+    finished_at TIMESTAMPTZ,
+    duration_seconds INTEGER,
+    status TEXT NOT NULL CHECK (status IN ('success', 'partial', 'failed')),
+    trigger_source TEXT NOT NULL DEFAULT 'manual',
+    articles_fetched INTEGER NOT NULL DEFAULT 0,
+    articles_upserted INTEGER NOT NULL DEFAULT 0,
+    jobs_fetched INTEGER NOT NULL DEFAULT 0,
+    jobs_upserted INTEGER NOT NULL DEFAULT 0,
+    r2_images_uploaded INTEGER NOT NULL DEFAULT 0,
+    r2_pdfs_mirrored INTEGER NOT NULL DEFAULT 0,
+    algolia_records_synced INTEGER NOT NULL DEFAULT 0,
+    telegram_sent BOOLEAN NOT NULL DEFAULT false,
+    llm_usage JSONB NOT NULL DEFAULT '{}'::jsonb,
+    failed_sources JSONB NOT NULL DEFAULT '[]'::jsonb,
+    error_summary TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_pipeline_runs_started_at_desc
+    ON public.pipeline_runs (started_at DESC);
+
+ALTER TABLE public.pipeline_runs ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.pipeline_runs FROM anon, authenticated;

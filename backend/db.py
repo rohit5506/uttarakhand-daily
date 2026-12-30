@@ -202,3 +202,29 @@ def get_recent_jobs_for_search(limit: int = 100) -> list[dict[str, Any]]:
     except Exception as exc:
         logger.warning("Failed to fetch govt jobs for Algolia sync: %s", exc)
         return []
+
+
+def insert_pipeline_run(record: dict[str, Any]) -> bool:
+    """Insert a pipeline health log row into `pipeline_runs`."""
+    try:
+        client = _create_supabase_client()
+        client.table("pipeline_runs").insert(record).execute()
+        logger.info(
+            "Logged pipeline_runs entry (status=%s, duration=%ss).",
+            record.get("status"),
+            record.get("duration_seconds"),
+        )
+        return True
+    except Exception as exc:
+        logger.warning("Failed to log pipeline run to Supabase: %s", exc)
+        return False
+
+
+def prune_old_pipeline_runs(days: int = 90) -> None:
+    """Delete `pipeline_runs` rows older than `days` days."""
+    try:
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        client = _create_supabase_client()
+        client.table("pipeline_runs").delete().lt("started_at", cutoff).execute()
+    except Exception as exc:
+        logger.warning("Failed to prune old pipeline_runs rows: %s", exc)

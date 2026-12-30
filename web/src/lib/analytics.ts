@@ -7,7 +7,15 @@ export function captureEvent(
   eventName: string,
   properties?: Record<string, string | number | boolean>
 ): void {
-  if (!posthogToken || !posthogHost || typeof window === "undefined") return;
+  if (
+    !posthogToken ||
+    !posthogHost ||
+    typeof window === "undefined" ||
+    window.location.pathname.startsWith("/admin") ||
+    !posthog.__loaded
+  ) {
+    return;
+  }
   try {
     posthog.capture(eventName, properties);
   } catch {

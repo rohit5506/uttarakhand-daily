@@ -10,8 +10,11 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import json
 import logging
+import os
+import re
 import sys
 
 from backend.cache import invalidate_jobs_cache, invalidate_news_and_brief_cache
@@ -22,6 +25,8 @@ from backend.db import (
     get_existing_urls,
     get_recent_articles_for_search,
     get_recent_jobs_for_search,
+    insert_pipeline_run,
+    prune_old_pipeline_runs,
     update_developing_article,
     upsert_articles,
     upsert_daily_brief,
@@ -38,6 +43,7 @@ from backend.sources import get_default_sources
 from backend.sources.base import RawArticle
 from backend.sources.jobs_fetcher import JobsSource
 from backend.storage import (
+    get_upload_budget_usage,
     is_pdf_url,
     mirror_pdf_from_url,
     reset_upload_budget,
@@ -71,17 +77,25 @@ def run_ingestion(
 ) -> dict[str, object]:
     sources = get_default_sources(fetch_images=not skip_images)
     raw_articles: list[RawArticle] = []
+    failed_sources: list[str] = []
 
     for source in sources:
         logger.info("Fetching from source: %s", source.name)
         raw_articles.extend(source.fetch())
+        failed_sources.extend(getattr(source, "failed_sources", []))
 
     raw_articles = _dedupe_by_url(raw_articles)
     logger.info("Collected %d unique candidate URLs.", len(raw_articles))
 
     if not raw_articles:
         logger.info("No recent articles found; exiting news pipeline.")
-        return {"count": 0, "articles": [], "daily_brief": None}
+        return {
+            "count": 0,
+            "articles_fetched": 0,
+            "articles": [],
+            "daily_brief": None,
+            "failed_sources": failed_sources,
+        }
 
     if not dry_run:
         existing_urls = get_existing_urls([a.original_url for a in raw_articles])
@@ -99,7 +113,13 @@ def run_ingestion(
 
     if not new_candidates:
         logger.info("All fetched articles are already in Supabase; skipping Gemini call.")
-        return {"count": 0, "articles": [], "daily_brief": None}
+        return {
+            "count": 0,
+            "articles_fetched": len(raw_articles),
+            "articles": [],
+            "daily_brief": None,
+            "failed_sources": failed_sources,
+        }
 
     if len(new_candidates) > MAX_ARTICLES_PER_RUN:
         logger.info(
@@ -117,7 +137,13 @@ def run_ingestion(
     )
     if not processed and not developing_updates:
         logger.info("No articles remained after LLM processing.")
-        return {"count": 0, "articles": [], "daily_brief": None}
+        return {
+            "count": 0,
+            "articles_fetched": len(raw_articles),
+            "articles": [],
+            "daily_brief": None,
+            "failed_sources": failed_sources,
+        }
 
     daily_brief = (
         generate_daily_brief(
@@ -149,8 +175,10 @@ def run_ingestion(
         )
         return {
             "count": len(processed),
+            "articles_fetched": len(raw_articles),
             "articles": processed,
             "daily_brief": daily_brief,
+            "failed_sources": failed_sources,
         }
 
     # Mirror remote article thumbnails to Cloudflare R2 (WebP, max 800px)
@@ -179,8 +207,10 @@ def run_ingestion(
 
     return {
         "count": upserted_count + updated_developing_count,
+        "articles_fetched": len(raw_articles),
         "articles": processed,
         "daily_brief": daily_brief,
+        "failed_sources": failed_sources,
     }
 
 
@@ -193,10 +223,11 @@ def run_jobs_ingestion(
     source = JobsSource()
     logger.info("Fetching from source: %s", source.name)
     raw_jobs = source.fetch()
+    failed_sources = list(getattr(source, "failed_sources", []))
 
     if not raw_jobs:
         logger.info("No recent job updates found; exiting jobs pipeline.")
-        return {"count": 0, "govt_jobs": []}
+        return {"count": 0, "jobs_fetched": 0, "govt_jobs": [], "failed_sources": failed_sources}
 
     if not dry_run:
         existing_urls = get_existing_job_urls([j.apply_url for j in raw_jobs])
@@ -211,7 +242,12 @@ def run_jobs_ingestion(
 
     if not new_candidates:
         logger.info("All fetched job updates are already in Supabase; skipping Gemini call.")
-        return {"count": 0, "govt_jobs": []}
+        return {
+            "count": 0,
+            "jobs_fetched": len(raw_jobs),
+            "govt_jobs": [],
+            "failed_sources": failed_sources,
+        }
 
     if len(new_candidates) > MAX_JOBS_PER_RUN:
         logger.info(
@@ -228,7 +264,12 @@ def run_jobs_ingestion(
     )
     if not processed:
         logger.info("No job updates remained after Gemini processing.")
-        return {"count": 0, "govt_jobs": []}
+        return {
+            "count": 0,
+            "jobs_fetched": len(raw_jobs),
+            "govt_jobs": [],
+            "failed_sources": failed_sources,
+        }
 
     if dry_run:
         pdf_candidates = [j["apply_url"] for j in processed if is_pdf_url(j.get("apply_url"))]
@@ -242,7 +283,12 @@ def run_jobs_ingestion(
                 indent=2,
             )
         )
-        return {"count": len(processed), "govt_jobs": processed}
+        return {
+            "count": len(processed),
+            "jobs_fetched": len(raw_jobs),
+            "govt_jobs": processed,
+            "failed_sources": failed_sources,
+        }
 
     # Mirror PDF job notifications to Cloudflare R2
     for job in processed:
@@ -257,7 +303,12 @@ def run_jobs_ingestion(
     if upserted_count > 0:
         invalidate_jobs_cache()
 
-    return {"count": upserted_count, "govt_jobs": processed}
+    return {
+        "count": upserted_count,
+        "jobs_fetched": len(raw_jobs),
+        "govt_jobs": processed,
+        "failed_sources": failed_sources,
+    }
 
 
 def _init_sentry() -> bool:
@@ -280,6 +331,15 @@ def _init_sentry() -> bool:
     except Exception as exc:
         logger.warning("Failed to initialize Sentry (continuing without it): %s", exc)
         return False
+
+
+def _sanitize_error_summary(errors: list[str]) -> str | None:
+    if not errors:
+        return None
+    joined = " | ".join(errors)
+    # Strip URL query strings/tokens and truncate to a short safe summary
+    cleaned = re.sub(r"https?://\S+", "[url]", joined)
+    return cleaned[:240]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -307,6 +367,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    started_at = datetime.now(timezone.utc)
+    trigger_source = (
+        "github_actions"
+        if os.getenv("GITHUB_ACTIONS", "").lower() == "true"
+        else "manual"
+    )
+
     sentry_enabled = _init_sentry()
     check_in_id: str | None = None
 
@@ -324,11 +391,21 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     had_error = False
+    unhandled_error = False
     reset_upload_budget()
     llm_stats: dict[str, int] = {}
     news_articles: list[dict] = []
     daily_brief: dict | None = None
     govt_jobs: list[dict] = []
+
+    articles_fetched = 0
+    articles_upserted = 0
+    jobs_fetched = 0
+    jobs_upserted = 0
+    algolia_records_synced = 0
+    telegram_sent = False
+    failed_sources: list[str] = []
+    error_messages: list[str] = []
 
     try:
         if args.only in ("all", "news"):
@@ -339,10 +416,14 @@ def main(argv: list[str] | None = None) -> int:
                     simulate_gemini_fail=args.simulate_gemini_fail,
                     llm_stats=llm_stats,
                 )
+                articles_fetched = int(news_result.get("articles_fetched") or 0)  # type: ignore[arg-type]
+                articles_upserted = int(news_result.get("count") or 0)  # type: ignore[arg-type]
                 news_articles = list(news_result.get("articles") or [])  # type: ignore[arg-type]
                 daily_brief = news_result.get("daily_brief")  # type: ignore[assignment]
+                failed_sources.extend(list(news_result.get("failed_sources") or []))  # type: ignore[arg-type]
             except Exception as exc:
                 logger.exception("News ingestion pipeline failed: %s", exc)
+                error_messages.append(f"news: {type(exc).__name__}: {str(exc)[:100]}")
                 if sentry_enabled:
                     import sentry_sdk
 
@@ -356,9 +437,13 @@ def main(argv: list[str] | None = None) -> int:
                     simulate_gemini_fail=args.simulate_gemini_fail,
                     llm_stats=llm_stats,
                 )
+                jobs_fetched = int(jobs_result.get("jobs_fetched") or 0)  # type: ignore[arg-type]
+                jobs_upserted = int(jobs_result.get("count") or 0)  # type: ignore[arg-type]
                 govt_jobs = list(jobs_result.get("govt_jobs") or [])  # type: ignore[arg-type]
+                failed_sources.extend(list(jobs_result.get("failed_sources") or []))  # type: ignore[arg-type]
             except Exception as exc:
                 logger.exception("Jobs ingestion pipeline failed: %s", exc)
+                error_messages.append(f"jobs: {type(exc).__name__}: {str(exc)[:100]}")
                 if sentry_enabled:
                     import sentry_sdk
 
@@ -374,7 +459,9 @@ def main(argv: list[str] | None = None) -> int:
         elif not had_error:
             algolia_articles = get_recent_articles_for_search()
             algolia_jobs = get_recent_jobs_for_search()
-            sync_to_algolia(articles=algolia_articles, jobs=algolia_jobs)
+            algolia_records_synced = sync_to_algolia(
+                articles=algolia_articles, jobs=algolia_jobs
+            )
 
         if daily_brief or news_articles or govt_jobs:
             telegram_message = format_daily_telegram_message(
@@ -387,8 +474,64 @@ def main(argv: list[str] | None = None) -> int:
                 print(telegram_message)
                 print("=== END TELEGRAM PREVIEW ===")
             elif not had_error:
-                send_telegram_alert(telegram_message)
-    except Exception:
+                telegram_sent = send_telegram_alert(telegram_message)
+    except Exception as exc:
+        unhandled_error = True
+        had_error = True
+        error_messages.append(f"unhandled: {type(exc).__name__}: {str(exc)[:100]}")
+        raise
+    finally:
+        finished_at = datetime.now(timezone.utc)
+        duration_seconds = max(0, int((finished_at - started_at).total_seconds()))
+        r2_usage = get_upload_budget_usage()
+        deduped_failed_sources = list(dict.fromkeys(failed_sources))
+
+        if unhandled_error or (
+            had_error and articles_upserted == 0 and jobs_upserted == 0
+        ):
+            run_status = "failed"
+        elif (
+            had_error
+            or deduped_failed_sources
+            or llm_stats.get("keyword_fallback", 0) > 0
+        ):
+            run_status = "partial"
+        else:
+            run_status = "success"
+
+        run_record = {
+            "started_at": started_at.isoformat(),
+            "finished_at": finished_at.isoformat(),
+            "duration_seconds": duration_seconds,
+            "status": run_status,
+            "trigger_source": trigger_source,
+            "articles_fetched": articles_fetched,
+            "articles_upserted": articles_upserted,
+            "jobs_fetched": jobs_fetched,
+            "jobs_upserted": jobs_upserted,
+            "r2_images_uploaded": int(r2_usage.get("image_uploads_used") or 0),
+            "r2_pdfs_mirrored": int(r2_usage.get("pdf_uploads_used") or 0),
+            "algolia_records_synced": algolia_records_synced,
+            "telegram_sent": telegram_sent,
+            "llm_usage": dict(llm_stats),
+            "failed_sources": deduped_failed_sources,
+            "error_summary": _sanitize_error_summary(error_messages),
+        }
+
+        if args.dry_run:
+            print("\n=== PIPELINE RUN SUMMARY ===")
+            print(json.dumps(run_record, ensure_ascii=False, indent=2))
+            print("=== END PIPELINE RUN SUMMARY ===")
+        else:
+            insert_pipeline_run(run_record)
+            prune_old_pipeline_runs(90)
+
+        if llm_stats:
+            summary_parts = ", ".join(f"{k}={v}" for k, v in llm_stats.items())
+            logger.info("[LLM] Provider batch summary: %s", summary_parts)
+        else:
+            logger.info("[LLM] Provider batch summary: no LLM calls needed.")
+
         if sentry_enabled and check_in_id:
             from sentry_sdk.crons import capture_checkin
             from sentry_sdk.crons.consts import MonitorStatus
@@ -396,25 +539,8 @@ def main(argv: list[str] | None = None) -> int:
             capture_checkin(
                 monitor_slug="uttarakhand-daily-ingest",
                 check_in_id=check_in_id,
-                status=MonitorStatus.ERROR,
+                status=MonitorStatus.ERROR if had_error else MonitorStatus.OK,
             )
-        raise
-
-    if llm_stats:
-        summary_parts = ", ".join(f"{k}={v}" for k, v in llm_stats.items())
-        logger.info("[LLM] Provider batch summary: %s", summary_parts)
-    else:
-        logger.info("[LLM] Provider batch summary: no LLM calls needed.")
-
-    if sentry_enabled and check_in_id:
-        from sentry_sdk.crons import capture_checkin
-        from sentry_sdk.crons.consts import MonitorStatus
-
-        capture_checkin(
-            monitor_slug="uttarakhand-daily-ingest",
-            check_in_id=check_in_id,
-            status=MonitorStatus.ERROR if had_error else MonitorStatus.OK,
-        )
 
     return 1 if had_error else 0
 
