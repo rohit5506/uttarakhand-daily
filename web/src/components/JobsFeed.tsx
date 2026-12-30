@@ -305,6 +305,8 @@ export function JobsFeed() {
           <label className="inline-flex items-center gap-2 text-stone-600 dark:text-zinc-400">
             <span className="font-medium">Qualification:</span>
             <select
+              id="jobs-qualification"
+              name="qualification"
               value={qualificationFilter}
               onChange={(e) =>
                 setQualificationFilter(e.target.value as QualificationFilter)
@@ -323,6 +325,8 @@ export function JobsFeed() {
           <label className="inline-flex items-center gap-2 text-stone-600 dark:text-zinc-400">
             <span className="font-medium">Organization:</span>
             <select
+              id="jobs-organization"
+              name="organization"
               value={organizationFilter}
               onChange={(e) =>
                 setOrganizationFilter(e.target.value as OrganizationFilter)

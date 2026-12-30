@@ -208,3 +208,35 @@ def get_telegram_chat_id() -> str:
 
 def get_site_url() -> str:
     return (os.getenv("SITE_URL") or "").strip().rstrip("/")
+
+
+def get_r2_endpoint_url() -> str:
+    return (os.getenv("R2_ENDPOINT_URL") or "").strip().rstrip("/")
+
+
+def get_r2_access_key_id() -> str:
+    return (os.getenv("R2_ACCESS_KEY_ID") or "").strip()
+
+
+def get_r2_secret_access_key() -> str:
+    return (os.getenv("R2_SECRET_ACCESS_KEY") or "").strip()
+
+
+def get_r2_bucket_name() -> str:
+    return (os.getenv("R2_BUCKET_NAME") or "").strip()
+
+
+def get_r2_public_url() -> str:
+    return (os.getenv("R2_PUBLIC_URL") or "").strip().rstrip("/")
+
+
+def get_algolia_app_id() -> str:
+    return (os.getenv("ALGOLIA_APP_ID") or "").strip()
+
+
+def get_algolia_admin_key() -> str:
+    return (os.getenv("ALGOLIA_ADMIN_KEY") or "").strip()
+
+
+def get_algolia_index_name() -> str:
+    return (os.getenv("ALGOLIA_INDEX_NAME") or "uttarakhand_daily").strip()

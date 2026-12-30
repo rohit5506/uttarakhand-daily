@@ -19,6 +19,8 @@ from backend.db import (
     get_active_developing_articles,
     get_existing_job_urls,
     get_existing_urls,
+    get_recent_articles_for_search,
+    get_recent_jobs_for_search,
     update_developing_article,
     upsert_articles,
     upsert_daily_brief,
@@ -30,9 +32,16 @@ from backend.processor import (
     process_articles,
     process_job_updates,
 )
+from backend.search_sync import sync_to_algolia
 from backend.sources import get_default_sources
 from backend.sources.base import RawArticle
 from backend.sources.jobs_fetcher import JobsSource
+from backend.storage import (
+    is_pdf_url,
+    mirror_pdf_from_url,
+    upload_image_from_url,
+    url_hash,
+)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -99,12 +108,18 @@ def run_ingestion(
     daily_brief = generate_daily_brief(processed) if processed else None
 
     if dry_run:
+        r2_image_candidates = [
+            a["image_url"]
+            for a in processed
+            if a.get("image_url") and not str(a["image_url"]).startswith("/")
+        ]
         print(
             json.dumps(
                 {
                     "articles": processed,
                     "developing_updates": developing_updates,
                     "daily_brief": daily_brief,
+                    "dry_run_r2_thumbnails_to_upload": len(r2_image_candidates),
                 },
                 ensure_ascii=False,
                 indent=2,
@@ -115,6 +130,15 @@ def run_ingestion(
             "articles": processed,
             "daily_brief": daily_brief,
         }
+
+    # Mirror remote article thumbnails to Cloudflare R2 (WebP, max 800px)
+    for article in processed:
+        original_img = article.get("image_url")
+        if original_img and not str(original_img).startswith("/"):
+            article["image_url"] = upload_image_from_url(
+                str(original_img),
+                url_hash(str(article["original_url"])),
+            )
 
     updated_developing_count = 0
     for upd in developing_updates:
@@ -168,8 +192,27 @@ def run_jobs_ingestion(*, dry_run: bool = False) -> dict[str, object]:
         return {"count": 0, "govt_jobs": []}
 
     if dry_run:
-        print(json.dumps({"govt_jobs": processed}, ensure_ascii=False, indent=2))
+        pdf_candidates = [j["apply_url"] for j in processed if is_pdf_url(j.get("apply_url"))]
+        print(
+            json.dumps(
+                {
+                    "govt_jobs": processed,
+                    "dry_run_r2_pdfs_to_mirror": pdf_candidates,
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
         return {"count": len(processed), "govt_jobs": processed}
+
+    # Mirror PDF job notifications to Cloudflare R2
+    for job in processed:
+        apply_url = job.get("apply_url")
+        if is_pdf_url(apply_url):
+            job["mirrored_pdf_url"] = mirror_pdf_from_url(
+                str(apply_url),
+                url_hash(str(apply_url)),
+            )
 
     upserted_count = upsert_jobs(processed)
     if upserted_count > 0:
@@ -222,6 +265,17 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as exc:
             logger.exception("Jobs ingestion pipeline failed: %s", exc)
             had_error = True
+
+    if args.dry_run:
+        print(
+            f"\n=== DRY-RUN R2 & ALGOLIA SUMMARY ===\n"
+            f"Would index {len(news_articles)} news articles + {len(govt_jobs)} govt jobs to Algolia.\n"
+            f"=== END R2 & ALGOLIA SUMMARY ==="
+        )
+    elif not had_error:
+        algolia_articles = get_recent_articles_for_search()
+        algolia_jobs = get_recent_jobs_for_search()
+        sync_to_algolia(articles=algolia_articles, jobs=algolia_jobs)
 
     if daily_brief or news_articles or govt_jobs:
         telegram_message = format_daily_telegram_message(

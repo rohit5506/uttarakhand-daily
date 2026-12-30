@@ -95,6 +95,7 @@ export interface GovtJob {
   last_date: string | null;
   summary: string;
   apply_url: string;
+  mirrored_pdf_url?: string | null;
   published_at: string;
   created_at: string;
 }

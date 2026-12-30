@@ -5,6 +5,7 @@ import {
   Bookmark,
   Building2,
   CalendarClock,
+  FileText,
   GraduationCap,
   Users,
 } from "lucide-react";
@@ -170,19 +171,32 @@ export function JobCard({
         )}
       </dl>
 
-      <div className="mt-auto flex items-center justify-between border-t border-stone-100 pt-3 dark:border-zinc-800/80">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3 dark:border-zinc-800/80">
         <span className="text-xs text-stone-500 dark:text-zinc-500">
           Updated {formatRelativeTime(job.published_at)}
         </span>
-        <a
-          href={job.apply_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-full bg-emerald-800 px-3.5 py-1.5 text-xs font-semibold text-stone-50 transition-colors hover:bg-emerald-700 dark:bg-emerald-600 dark:text-zinc-50 dark:hover:bg-emerald-500"
-        >
-          View / Apply
-          <ArrowRight className="h-3.5 w-3.5" />
-        </a>
+        <div className="flex flex-wrap items-center gap-2">
+          {job.mirrored_pdf_url && (
+            <a
+              href={job.mirrored_pdf_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              Mirror PDF (Fast)
+            </a>
+          )}
+          <a
+            href={job.apply_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-full bg-emerald-800 px-3.5 py-1.5 text-xs font-semibold text-stone-50 transition-colors hover:bg-emerald-700 dark:bg-emerald-600 dark:text-zinc-50 dark:hover:bg-emerald-500"
+          >
+            View / Apply
+            <ArrowRight className="h-3.5 w-3.5" />
+          </a>
+        </div>
       </div>
     </article>
   );

@@ -97,9 +97,14 @@ CREATE TABLE IF NOT EXISTS public.govt_jobs (
     last_date DATE,
     summary TEXT NOT NULL,
     apply_url TEXT NOT NULL UNIQUE,
+    mirrored_pdf_url TEXT,
     published_at TIMESTAMPTZ NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Migration helper for existing databases
+ALTER TABLE public.govt_jobs
+    ADD COLUMN IF NOT EXISTS mirrored_pdf_url TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_govt_jobs_published_at_desc
     ON public.govt_jobs (published_at DESC);

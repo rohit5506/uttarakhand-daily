@@ -5,6 +5,7 @@ import {
   Bookmark,
   Building2,
   CalendarClock,
+  FileText,
 } from "lucide-react";
 
 import type { GovtJob } from "@/lib/types";
@@ -101,6 +102,17 @@ export function JobsCalendarView({
                           fill={isBookmarked ? "currentColor" : "none"}
                         />
                       </button>
+                      {job.mirrored_pdf_url && (
+                        <a
+                          href={job.mirrored_pdf_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
+                        >
+                          <FileText className="h-3.5 w-3.5" />
+                          Mirror PDF
+                        </a>
+                      )}
                       <a
                         href={job.apply_url}
                         target="_blank"

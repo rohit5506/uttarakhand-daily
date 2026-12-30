@@ -162,3 +162,43 @@ def upsert_daily_brief(brief: dict[str, Any]) -> bool:
     ).execute()
     logger.info("Upserted daily brief for %s into Supabase.", brief.get("brief_date"))
     return True
+
+
+def get_recent_articles_for_search(limit: int = 100) -> list[dict[str, Any]]:
+    """Fetch recent active articles (including UUID `id`) for Algolia indexing."""
+    try:
+        client = _create_supabase_client()
+        response = (
+            client.table("articles")
+            .select(
+                "id,headline,headline_hi,summary,category,district,"
+                "source_name,original_url,image_url,published_at"
+            )
+            .order("published_at", desc=True)
+            .limit(limit)
+            .execute()
+        )
+        return list(response.data or [])
+    except Exception as exc:
+        logger.warning("Failed to fetch articles for Algolia sync: %s", exc)
+        return []
+
+
+def get_recent_jobs_for_search(limit: int = 100) -> list[dict[str, Any]]:
+    """Fetch recent govt jobs (including UUID `id`) for Algolia indexing."""
+    try:
+        client = _create_supabase_client()
+        response = (
+            client.table("govt_jobs")
+            .select(
+                "id,title,summary,organization,update_type,vacancies,"
+                "qualification,last_date,apply_url,mirrored_pdf_url,published_at"
+            )
+            .order("published_at", desc=True)
+            .limit(limit)
+            .execute()
+        )
+        return list(response.data or [])
+    except Exception as exc:
+        logger.warning("Failed to fetch govt jobs for Algolia sync: %s", exc)
+        return []
