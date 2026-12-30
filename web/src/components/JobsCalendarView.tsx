@@ -8,6 +8,7 @@ import {
   FileText,
 } from "lucide-react";
 
+import { captureEvent } from "@/lib/analytics";
 import { safeExternalUrl, type GovtJob } from "@/lib/types";
 import { getDeadlineInfo } from "./JobCard";
 
@@ -107,6 +108,12 @@ export function JobsCalendarView({
                           href={safeExternalUrl(job.mirrored_pdf_url)}
                           target="_blank"
                           rel="noopener noreferrer"
+                          onClick={() =>
+                            captureEvent("job_mirror_pdf_clicked", {
+                              organization: job.organization,
+                              update_type: job.update_type,
+                            })
+                          }
                           className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
                         >
                           <FileText className="h-3.5 w-3.5" />
@@ -117,6 +124,12 @@ export function JobsCalendarView({
                         href={safeExternalUrl(job.apply_url)}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() =>
+                          captureEvent("job_apply_clicked", {
+                            organization: job.organization,
+                            update_type: job.update_type,
+                          })
+                        }
                         className="inline-flex items-center gap-1.5 rounded-full bg-emerald-800 px-3.5 py-1.5 text-xs font-semibold text-stone-50 hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
                       >
                         View / Apply

@@ -15,7 +15,7 @@ import logging
 import sys
 
 from backend.cache import invalidate_jobs_cache, invalidate_news_and_brief_cache
-from backend.config import MAX_ARTICLES_PER_RUN, MAX_JOBS_PER_RUN
+from backend.config import MAX_ARTICLES_PER_RUN, MAX_JOBS_PER_RUN, get_sentry_dsn
 from backend.db import (
     get_active_developing_articles,
     get_existing_job_urls,
@@ -239,6 +239,28 @@ def run_jobs_ingestion(*, dry_run: bool = False) -> dict[str, object]:
     return {"count": upserted_count, "govt_jobs": processed}
 
 
+def _init_sentry() -> bool:
+    """Initialize Sentry SDK if SENTRY_DSN is set (no PII collected)."""
+    dsn = get_sentry_dsn()
+    if not dsn:
+        logger.info("SENTRY_DSN not configured; skipping Sentry initialization.")
+        return False
+
+    try:
+        import sentry_sdk
+
+        sentry_sdk.init(
+            dsn=dsn,
+            traces_sample_rate=0.2,
+            data_collection={"user_info": False},
+        )
+        logger.info("Initialized Sentry error & cron monitoring.")
+        return True
+    except Exception as exc:
+        logger.warning("Failed to initialize Sentry (continuing without it): %s", exc)
+        return False
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Uttarakhand Daily ingestion worker")
     parser.add_argument(
@@ -259,55 +281,101 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    sentry_enabled = _init_sentry()
+    check_in_id: str | None = None
+
+    if sentry_enabled and not args.dry_run:
+        from sentry_sdk.crons import capture_checkin
+        from sentry_sdk.crons.consts import MonitorStatus
+
+        check_in_id = capture_checkin(
+            monitor_slug="uttarakhand-daily-ingest",
+            status=MonitorStatus.IN_PROGRESS,
+            monitor_config={
+                "schedule": {"type": "crontab", "value": "30 1 * * *"},
+                "timezone": "UTC",
+            },
+        )
+
     had_error = False
     reset_upload_budget()
     news_articles: list[dict] = []
     daily_brief: dict | None = None
     govt_jobs: list[dict] = []
 
-    if args.only in ("all", "news"):
-        try:
-            news_result = run_ingestion(
-                dry_run=args.dry_run,
-                skip_images=args.skip_images,
-            )
-            news_articles = list(news_result.get("articles") or [])  # type: ignore[arg-type]
-            daily_brief = news_result.get("daily_brief")  # type: ignore[assignment]
-        except Exception as exc:
-            logger.exception("News ingestion pipeline failed: %s", exc)
-            had_error = True
+    try:
+        if args.only in ("all", "news"):
+            try:
+                news_result = run_ingestion(
+                    dry_run=args.dry_run,
+                    skip_images=args.skip_images,
+                )
+                news_articles = list(news_result.get("articles") or [])  # type: ignore[arg-type]
+                daily_brief = news_result.get("daily_brief")  # type: ignore[assignment]
+            except Exception as exc:
+                logger.exception("News ingestion pipeline failed: %s", exc)
+                if sentry_enabled:
+                    import sentry_sdk
 
-    if args.only in ("all", "jobs"):
-        try:
-            jobs_result = run_jobs_ingestion(dry_run=args.dry_run)
-            govt_jobs = list(jobs_result.get("govt_jobs") or [])  # type: ignore[arg-type]
-        except Exception as exc:
-            logger.exception("Jobs ingestion pipeline failed: %s", exc)
-            had_error = True
+                    sentry_sdk.capture_exception(exc)
+                had_error = True
 
-    if args.dry_run:
-        print(
-            f"\n=== DRY-RUN R2 & ALGOLIA SUMMARY ===\n"
-            f"Would index {len(news_articles)} news articles + {len(govt_jobs)} govt jobs to Algolia.\n"
-            f"=== END R2 & ALGOLIA SUMMARY ==="
-        )
-    elif not had_error:
-        algolia_articles = get_recent_articles_for_search()
-        algolia_jobs = get_recent_jobs_for_search()
-        sync_to_algolia(articles=algolia_articles, jobs=algolia_jobs)
+        if args.only in ("all", "jobs"):
+            try:
+                jobs_result = run_jobs_ingestion(dry_run=args.dry_run)
+                govt_jobs = list(jobs_result.get("govt_jobs") or [])  # type: ignore[arg-type]
+            except Exception as exc:
+                logger.exception("Jobs ingestion pipeline failed: %s", exc)
+                if sentry_enabled:
+                    import sentry_sdk
 
-    if daily_brief or news_articles or govt_jobs:
-        telegram_message = format_daily_telegram_message(
-            daily_brief=daily_brief,
-            articles=news_articles,
-            govt_jobs=govt_jobs,
-        )
+                    sentry_sdk.capture_exception(exc)
+                had_error = True
+
         if args.dry_run:
-            print("\n=== TELEGRAM MESSAGE PREVIEW ===")
-            print(telegram_message)
-            print("=== END TELEGRAM PREVIEW ===")
+            print(
+                f"\n=== DRY-RUN R2 & ALGOLIA SUMMARY ===\n"
+                f"Would index {len(news_articles)} news articles + {len(govt_jobs)} govt jobs to Algolia.\n"
+                f"=== END R2 & ALGOLIA SUMMARY ==="
+            )
         elif not had_error:
-            send_telegram_alert(telegram_message)
+            algolia_articles = get_recent_articles_for_search()
+            algolia_jobs = get_recent_jobs_for_search()
+            sync_to_algolia(articles=algolia_articles, jobs=algolia_jobs)
+
+        if daily_brief or news_articles or govt_jobs:
+            telegram_message = format_daily_telegram_message(
+                daily_brief=daily_brief,
+                articles=news_articles,
+                govt_jobs=govt_jobs,
+            )
+            if args.dry_run:
+                print("\n=== TELEGRAM MESSAGE PREVIEW ===")
+                print(telegram_message)
+                print("=== END TELEGRAM PREVIEW ===")
+            elif not had_error:
+                send_telegram_alert(telegram_message)
+    except Exception:
+        if sentry_enabled and check_in_id:
+            from sentry_sdk.crons import capture_checkin
+            from sentry_sdk.crons.consts import MonitorStatus
+
+            capture_checkin(
+                monitor_slug="uttarakhand-daily-ingest",
+                check_in_id=check_in_id,
+                status=MonitorStatus.ERROR,
+            )
+        raise
+
+    if sentry_enabled and check_in_id:
+        from sentry_sdk.crons import capture_checkin
+        from sentry_sdk.crons.consts import MonitorStatus
+
+        capture_checkin(
+            monitor_slug="uttarakhand-daily-ingest",
+            check_in_id=check_in_id,
+            status=MonitorStatus.ERROR if had_error else MonitorStatus.OK,
+        )
 
     return 1 if had_error else 0
 

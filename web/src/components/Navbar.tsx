@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { captureEvent } from "@/lib/analytics";
 import type { Lang } from "@/lib/types";
 import { GlobalSearchModal } from "./GlobalSearchModal";
 import { ThemeToggle } from "./ThemeToggle";
@@ -33,11 +34,19 @@ export function Navbar({
   const [formattedDate, setFormattedDate] = useState<string>("");
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
 
+  const openGlobalSearch = (source: string) => {
+    setGlobalSearchOpen(true);
+    captureEvent("search_used", { source });
+  };
+
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setGlobalSearchOpen((prev) => !prev);
+        setGlobalSearchOpen((prev) => {
+          if (!prev) captureEvent("search_used", { source: "keyboard_shortcut" });
+          return !prev;
+        });
       }
     };
     window.addEventListener("keydown", handleShortcut);
@@ -175,11 +184,11 @@ export function Navbar({
               type="text"
               readOnly
               value={searchQuery}
-              onClick={() => setGlobalSearchOpen(true)}
+              onClick={() => openGlobalSearch("search_bar")}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " " || e.key.length === 1) {
                   e.preventDefault();
-                  setGlobalSearchOpen(true);
+                  openGlobalSearch("search_bar");
                 }
               }}
               placeholder={searchPlaceholder}
@@ -198,7 +207,7 @@ export function Navbar({
             ) : (
               <button
                 type="button"
-                onClick={() => setGlobalSearchOpen(true)}
+                onClick={() => openGlobalSearch("shortcut_button")}
                 title="Open instant search (Ctrl+K)"
                 className="absolute right-2.5 top-1/2 hidden -translate-y-1/2 items-center rounded border border-stone-200 bg-stone-50 px-1.5 py-0.5 text-[10px] font-semibold text-stone-500 transition-colors hover:border-stone-300 hover:text-stone-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 sm:inline-flex"
               >

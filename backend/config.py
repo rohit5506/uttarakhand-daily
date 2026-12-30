@@ -245,3 +245,7 @@ def get_algolia_admin_key() -> str:
 
 def get_algolia_index_name() -> str:
     return (os.getenv("ALGOLIA_INDEX_NAME") or "uttarakhand_daily").strip()
+
+
+def get_sentry_dsn() -> str:
+    return (os.getenv("SENTRY_DSN") or "").strip()

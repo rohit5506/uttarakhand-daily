@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { captureEvent } from "@/lib/analytics";
+
 import type {
   Article,
   ArticlesApiResponse,
@@ -117,6 +119,7 @@ export function NewsFeed() {
   const handleLangChange = (next: Lang) => {
     setLang(next);
     if (typeof window !== "undefined") localStorage.setItem("uk_lang", next);
+    captureEvent("language_toggled", { language: next });
   };
 
   useEffect(() => {
@@ -164,7 +167,11 @@ export function NewsFeed() {
   };
 
   const handleDistrictSelect = (district: string) => {
-    setSelectedDistrict((prev) => (prev === district ? null : district));
+    setSelectedDistrict((prev) => {
+      const next = prev === district ? null : district;
+      if (next) captureEvent("district_clicked", { district: next });
+      return next;
+    });
     setActiveCategory("All");
     setShowAllOnHome(false);
     setShowMapSection(false);
