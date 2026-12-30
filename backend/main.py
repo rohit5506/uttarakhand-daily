@@ -66,6 +66,8 @@ def run_ingestion(
     *,
     dry_run: bool = False,
     skip_images: bool = False,
+    simulate_gemini_fail: bool = False,
+    llm_stats: dict[str, int] | None = None,
 ) -> dict[str, object]:
     sources = get_default_sources(fetch_images=not skip_images)
     raw_articles: list[RawArticle] = []
@@ -110,12 +112,22 @@ def run_ingestion(
     processed, developing_updates = process_articles(
         new_candidates,
         active_developing=active_developing,
+        simulate_gemini_fail=simulate_gemini_fail,
+        stats=llm_stats,
     )
     if not processed and not developing_updates:
-        logger.info("No articles remained after Gemini processing.")
+        logger.info("No articles remained after LLM processing.")
         return {"count": 0, "articles": [], "daily_brief": None}
 
-    daily_brief = generate_daily_brief(processed) if processed else None
+    daily_brief = (
+        generate_daily_brief(
+            processed,
+            simulate_gemini_fail=simulate_gemini_fail,
+            stats=llm_stats,
+        )
+        if processed
+        else None
+    )
 
     if dry_run:
         r2_image_candidates = [
@@ -172,7 +184,12 @@ def run_ingestion(
     }
 
 
-def run_jobs_ingestion(*, dry_run: bool = False) -> dict[str, object]:
+def run_jobs_ingestion(
+    *,
+    dry_run: bool = False,
+    simulate_gemini_fail: bool = False,
+    llm_stats: dict[str, int] | None = None,
+) -> dict[str, object]:
     source = JobsSource()
     logger.info("Fetching from source: %s", source.name)
     raw_jobs = source.fetch()
@@ -204,7 +221,11 @@ def run_jobs_ingestion(*, dry_run: bool = False) -> dict[str, object]:
         )
         new_candidates = new_candidates[:MAX_JOBS_PER_RUN]
 
-    processed = process_job_updates(new_candidates)
+    processed = process_job_updates(
+        new_candidates,
+        simulate_gemini_fail=simulate_gemini_fail,
+        stats=llm_stats,
+    )
     if not processed:
         logger.info("No job updates remained after Gemini processing.")
         return {"count": 0, "govt_jobs": []}
@@ -279,6 +300,11 @@ def main(argv: list[str] | None = None) -> int:
         default="all",
         help="Run only news ingestion, only govt jobs ingestion, or both (default: all).",
     )
+    parser.add_argument(
+        "--simulate-gemini-fail",
+        action="store_true",
+        help="Force Gemini calls to fail so NVIDIA NIM / Groq / keyword failover can be tested locally.",
+    )
     args = parser.parse_args(argv)
 
     sentry_enabled = _init_sentry()
@@ -299,6 +325,7 @@ def main(argv: list[str] | None = None) -> int:
 
     had_error = False
     reset_upload_budget()
+    llm_stats: dict[str, int] = {}
     news_articles: list[dict] = []
     daily_brief: dict | None = None
     govt_jobs: list[dict] = []
@@ -309,6 +336,8 @@ def main(argv: list[str] | None = None) -> int:
                 news_result = run_ingestion(
                     dry_run=args.dry_run,
                     skip_images=args.skip_images,
+                    simulate_gemini_fail=args.simulate_gemini_fail,
+                    llm_stats=llm_stats,
                 )
                 news_articles = list(news_result.get("articles") or [])  # type: ignore[arg-type]
                 daily_brief = news_result.get("daily_brief")  # type: ignore[assignment]
@@ -322,7 +351,11 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.only in ("all", "jobs"):
             try:
-                jobs_result = run_jobs_ingestion(dry_run=args.dry_run)
+                jobs_result = run_jobs_ingestion(
+                    dry_run=args.dry_run,
+                    simulate_gemini_fail=args.simulate_gemini_fail,
+                    llm_stats=llm_stats,
+                )
                 govt_jobs = list(jobs_result.get("govt_jobs") or [])  # type: ignore[arg-type]
             except Exception as exc:
                 logger.exception("Jobs ingestion pipeline failed: %s", exc)
@@ -366,6 +399,12 @@ def main(argv: list[str] | None = None) -> int:
                 status=MonitorStatus.ERROR,
             )
         raise
+
+    if llm_stats:
+        summary_parts = ", ".join(f"{k}={v}" for k, v in llm_stats.items())
+        logger.info("[LLM] Provider batch summary: %s", summary_parts)
+    else:
+        logger.info("[LLM] Provider batch summary: no LLM calls needed.")
 
     if sentry_enabled and check_in_id:
         from sentry_sdk.crons import capture_checkin

@@ -171,8 +171,9 @@ HALDWANI_LOCAL_AREAS: tuple[str, ...] = (
     "Rudrapur",
 )
 
-GEMINI_MODEL = "gemini-3.5-flash-lite"
-GEMINI_BATCH_SIZE = 15
+GEMINI_MODEL = "gemini-3.5-flash"
+GEMINI_BATCH_SIZE = 7
+LLM_BATCH_PAUSE_SECONDS = 4.5
 MAX_GEMINI_CALLS_PER_RUN = 6
 MAX_ARTICLES_PER_RUN = 40
 MAX_JOBS_PER_RUN = 25
@@ -249,3 +250,39 @@ def get_algolia_index_name() -> str:
 
 def get_sentry_dsn() -> str:
     return (os.getenv("SENTRY_DSN") or "").strip()
+
+
+def get_gemini_primary_model() -> str:
+    return (os.getenv("GEMINI_PRIMARY_MODEL") or "gemini-3.5-flash").strip()
+
+
+def get_gemini_backup_model() -> str:
+    return (os.getenv("GEMINI_BACKUP_MODEL") or "gemini-3.5-flash-lite").strip()
+
+
+def get_nvidia_api_key() -> str:
+    return (os.getenv("NVIDIA_API_KEY") or "").strip()
+
+
+def get_nvidia_primary_model() -> str:
+    return (
+        os.getenv("NVIDIA_PRIMARY_MODEL") or "nvidia/nemotron-3-ultra-550b-a55b"
+    ).strip()
+
+
+def get_nvidia_backup_model() -> str:
+    return (
+        os.getenv("NVIDIA_BACKUP_MODEL") or "nvidia/nemotron-3.5-lightning-30b-a3b"
+    ).strip()
+
+
+def get_groq_api_key() -> str:
+    return (os.getenv("GROQ_API_KEY") or "").strip()
+
+
+def get_groq_primary_model() -> str:
+    return (os.getenv("GROQ_PRIMARY_MODEL") or "openai/gpt-oss-120b").strip()
+
+
+def get_groq_backup_model() -> str:
+    return (os.getenv("GROQ_BACKUP_MODEL") or "openai/gpt-oss-20b").strip()

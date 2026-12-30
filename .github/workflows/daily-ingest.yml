@@ -54,4 +54,12 @@ jobs:
           ALGOLIA_ADMIN_KEY: ${{ secrets.ALGOLIA_ADMIN_KEY }}
           ALGOLIA_INDEX_NAME: ${{ secrets.ALGOLIA_INDEX_NAME }}
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_PRIMARY_MODEL: ${{ vars.GEMINI_PRIMARY_MODEL }}
+          GEMINI_BACKUP_MODEL: ${{ vars.GEMINI_BACKUP_MODEL }}
+          NVIDIA_PRIMARY_MODEL: ${{ vars.NVIDIA_PRIMARY_MODEL }}
+          NVIDIA_BACKUP_MODEL: ${{ vars.NVIDIA_BACKUP_MODEL }}
+          GROQ_PRIMARY_MODEL: ${{ vars.GROQ_PRIMARY_MODEL }}
+          GROQ_BACKUP_MODEL: ${{ vars.GROQ_BACKUP_MODEL }}
         run: python backend/main.py

@@ -1,33 +1,57 @@
-"""Gemini 2.5 Flash article processor for dedup, translation, summary, and tagging."""
+"""LLM article, brief, and govt jobs processor with 3-provider failover.
+
+Failover chain:
+  1. Google Gemini (primary -> backup)
+  2. NVIDIA NIM (primary -> backup)
+  3. Groq (primary -> backup)
+  4. Deterministic keyword-based fallback (never crashes the pipeline)
+"""
 
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
 import json
 import logging
-from typing import Any, Literal
+import re
+import time
+from typing import Any, Literal, TypeVar
 
 from google import genai
 from google.genai import types
+from openai import APIStatusError, AuthenticationError, NotFoundError, OpenAI, PermissionDeniedError
 from pydantic import BaseModel, Field
 
 from backend.config import (
     CATEGORIES,
     DISTRICT_ALIASES,
     GEMINI_BATCH_SIZE,
-    GEMINI_MODEL,
     HALDWANI_LOCAL_AREAS,
     IMPORTANCE_TIERS,
     JOB_ORGANIZATIONS,
     JOB_UPDATE_TYPES,
+    LLM_BATCH_PAUSE_SECONDS,
     UTTARAKHAND_DISTRICTS,
     category_to_slug,
     get_gemini_api_key,
+    get_gemini_backup_model,
+    get_gemini_primary_model,
+    get_groq_api_key,
+    get_groq_backup_model,
+    get_groq_primary_model,
+    get_nvidia_api_key,
+    get_nvidia_backup_model,
+    get_nvidia_primary_model,
 )
 from backend.sources.base import RawArticle
 from backend.sources.jobs_fetcher import RawJobUpdate
 
 logger = logging.getLogger(__name__)
+
+TModel = TypeVar("TModel", bound=BaseModel)
+
+NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
+GROQ_BASE_URL = "https://api.groq.com/openai/v1"
+_CODE_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
 
 
 class ProcessedItem(BaseModel):
@@ -91,6 +115,48 @@ class ProcessedBatch(BaseModel):
     )
 
 
+class ProcessedJobItem(BaseModel):
+    index: int = Field(description="0-based index of the kept input job update.")
+    title: str = Field(
+        description="Crisp English title (translate if Hindi, keep exam/post names accurate)."
+    )
+    organization: Literal[
+        "UKSSSC",
+        "UKPSC",
+        "Uttarakhand Police",
+        "High Court Nainital",
+        "Other",
+    ]
+    update_type: Literal[
+        "Vacancy",
+        "Admit Card",
+        "Result",
+        "Answer Key",
+        "Syllabus / Notice",
+    ]
+    vacancies: str | None = Field(
+        default=None,
+        description="Number of posts if mentioned (e.g. '186 Posts'), else null.",
+    )
+    qualification: str | None = Field(
+        default=None,
+        description="Minimum qualification if mentioned (e.g. '12th Pass', 'Graduate', 'Diploma'), else null.",
+    )
+    last_date: str | None = Field(
+        default=None,
+        description="Application deadline in YYYY-MM-DD format if explicitly stated, else null.",
+    )
+    summary: str = Field(
+        description="1 to 2 concise, factual English sentences summarizing the recruitment or exam update."
+    )
+
+
+class ProcessedJobBatch(BaseModel):
+    kept_jobs: list[ProcessedJobItem] = Field(
+        description="Relevant, unique Uttarakhand govt job and exam updates after deduplication."
+    )
+
+
 _DISTRICT_LOOKUP: dict[str, str] = {
     district.lower(): district for district in UTTARAKHAND_DISTRICTS
 }
@@ -108,7 +174,6 @@ def normalize_district(raw_district: str | None) -> str:
     if lowered in DISTRICT_ALIASES:
         return DISTRICT_ALIASES[lowered]
 
-    # Check substring matches for composite strings like "Haldwani, Nainital"
     for alias, official in DISTRICT_ALIASES.items():
         if alias in lowered:
             return official
@@ -124,7 +189,7 @@ _SYSTEM_PROMPT = f"""You are the senior news editor for "Uttarakhand Daily", a c
 Given a JSON payload containing `active_developing_stories` and `candidates` (English and/or Hindi):
 1. Deduplicate near-identical stories covering the exact same event across English and Hindi sources. When merging duplicates, prefer the entry with `has_image: true` and the clearest details.
 2. Drop any item that is clearly unrelated to Uttarakhand, promotional spam, or unreadable.
-3. For each kept article, return:
+3. Return valid JSON matching the requested schema. For each kept article in `kept_articles`, return:
    - `index`: the exact 0-based `index` from the input `candidates` list.
    - `headline`: a crisp, neutral English headline (translate Hindi headlines naturally into English; keep proper nouns accurate).
    - `summary`: exactly 2 concise, factual English sentences summarizing the story without clickbait.
@@ -154,11 +219,256 @@ Given a JSON payload containing `active_developing_stories` and `candidates` (En
 
 
 _BRIEF_SYSTEM_PROMPT = """You are the senior editor for "Uttarakhand Daily".
-Given today's curated Uttarakhand news articles, produce a "Today in 60 Seconds" brief with:
+Given today's curated Uttarakhand news articles, return valid JSON with:
 - `bullets_en`: 4 to 5 crisp, single-sentence English bullet points highlighting the most important developments across Uttarakhand (prioritizing `developing` and `major` stories).
 - `bullets_hi`: the corresponding 4 to 5 crisp, natural Hindi bullet points in Devanagari script.
 Keep each bullet concise, neutral, factual, and scannable without bullet symbols or markdown prefixes.
 """
+
+
+_JOBS_SYSTEM_PROMPT = f"""You are an editor for the "Uttarakhand Daily — Govt Jobs & Exams" board.
+
+Given a JSON list of candidate recruitment and exam notices related to Uttarakhand:
+1. Keep only genuinely relevant Uttarakhand government job, exam, admit card, result, answer key, or syllabus updates (drop unrelated national news, spam, or generic coaching ads).
+2. Deduplicate near-identical updates covering the exact same recruitment/notice (prefer `origin_hint: "uksssc_portal"` or the clearest official details).
+3. Translate any Hindi text cleanly into crisp English.
+4. Return valid JSON matching the requested schema. For each kept item in `kept_jobs`, return:
+   - `index`: exact 0-based `index` from the input list.
+   - `title`: concise, clear English title.
+   - `organization`: strictly one of {list(JOB_ORGANIZATIONS)}.
+   - `update_type`: strictly one of {list(JOB_UPDATE_TYPES)}.
+   - `vacancies`: e.g. "186 Posts" if explicitly mentioned, otherwise null.
+   - `qualification`: e.g. "12th Pass", "Graduate", "Diploma", "B.Tech" if mentioned, otherwise null.
+   - `last_date`: YYYY-MM-DD if a deadline is explicitly stated, otherwise null.
+   - `summary`: 1-2 crisp, factual English sentences without hype or clickbait.
+"""
+
+
+def _add_sentry_breadcrumb(message: str, *, level: str = "warning") -> None:
+    try:
+        import sentry_sdk
+
+        sentry_sdk.add_breadcrumb(
+            category="llm.failover",
+            message=message,
+            level=level,
+        )
+    except Exception:
+        pass
+
+
+def _capture_sentry_all_failed_warning(detail: str) -> None:
+    try:
+        import sentry_sdk
+
+        sentry_sdk.capture_message(detail, level="warning")
+    except Exception:
+        pass
+
+
+def _clean_json_text(raw_text: str | None) -> str:
+    text = (raw_text or "").strip()
+    if text.startswith("```"):
+        text = _CODE_FENCE_RE.sub("", text).strip()
+    return text
+
+
+def _short_reason(exc: Exception) -> str:
+    msg = str(exc)
+    for code in ("503", "429", "500", "502", "504", "401", "403", "404", "408"):
+        if code in msg:
+            return f"{type(exc).__name__} {code}"
+    return f"{type(exc).__name__}: {msg[:80]}"
+
+
+def _call_gemini(
+    *,
+    api_key: str,
+    model: str,
+    attempts: int,
+    system_prompt: str,
+    user_prompt: str,
+    response_schema: type[TModel],
+    temperature: float,
+) -> TModel:
+    client = genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(
+            timeout=35000,
+            retry_options=types.HttpRetryOptions(
+                initial_delay=2.0,
+                attempts=attempts,
+                http_status_codes=[408, 429, 500, 502, 503, 504],
+            ),
+        ),
+    )
+    response = client.models.generate_content(
+        model=model,
+        contents=user_prompt,
+        config=types.GenerateContentConfig(
+            system_instruction=system_prompt,
+            response_mime_type="application/json",
+            response_schema=response_schema,
+            temperature=temperature,
+        ),
+    )
+    return response_schema.model_validate_json(_clean_json_text(response.text))
+
+
+def _call_openai_compat(
+    *,
+    provider_label: str,
+    api_key: str,
+    base_url: str,
+    timeout: float,
+    model: str,
+    system_prompt: str,
+    user_prompt: str,
+    response_schema: type[TModel],
+    temperature: float,
+) -> TModel:
+    client = OpenAI(api_key=api_key, base_url=base_url, timeout=timeout, max_retries=0)
+    schema_hint = json.dumps(response_schema.model_json_schema(), ensure_ascii=False)
+    full_system_prompt = (
+        f"{system_prompt}\n\n"
+        f"IMPORTANT: Respond ONLY with valid json matching this JSON Schema:\n{schema_hint}"
+    )
+    completion = client.chat.completions.create(
+        model=model,
+        temperature=temperature,
+        response_format={"type": "json_object"},
+        messages=[
+            {"role": "system", "content": full_system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+    )
+    content = completion.choices[0].message.content if completion.choices else ""
+    return response_schema.model_validate_json(_clean_json_text(content))
+
+
+def call_llm_with_fallback(
+    *,
+    system_prompt: str,
+    user_prompt: str,
+    response_schema: type[TModel],
+    temperature: float = 0.2,
+    simulate_gemini_fail: bool = False,
+    stats: dict[str, int] | None = None,
+) -> TModel | None:
+    """Call Gemini (primary/backup) -> NVIDIA NIM -> Groq with Pydantic validation.
+
+    Returns `None` if every configured provider fails so the caller can run its
+    deterministic keyword fallback without crashing.
+    """
+    first_failure_reason: str | None = None
+
+    def _record_success(model_name: str) -> None:
+        if stats is not None:
+            stats[model_name] = stats.get(model_name, 0) + 1
+        if first_failure_reason:
+            logger.info("[LLM] OK via %s (fallback after %s)", model_name, first_failure_reason)
+        else:
+            logger.info("[LLM] OK via %s", model_name)
+
+    def _record_failure(label: str, exc: Exception) -> None:
+        nonlocal first_failure_reason
+        reason = _short_reason(exc)
+        if first_failure_reason is None:
+            first_failure_reason = f"{label}: {reason}"
+        msg = f"{label} failed ({reason}); switching to next fallback."
+        logger.warning("[LLM] %s", msg)
+        _add_sentry_breadcrumb(msg, level="warning")
+
+    # 1. Google Gemini (primary -> backup)
+    gemini_key = get_gemini_api_key()
+    gemini_models = [
+        (get_gemini_primary_model(), 3),
+        (get_gemini_backup_model(), 2),
+    ]
+    if gemini_key:
+        for model_name, attempts in gemini_models:
+            try:
+                if simulate_gemini_fail:
+                    raise RuntimeError("503 Simulated Gemini outage (--simulate-gemini-fail)")
+                parsed = _call_gemini(
+                    api_key=gemini_key,
+                    model=model_name,
+                    attempts=attempts,
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt,
+                    response_schema=response_schema,
+                    temperature=temperature,
+                )
+                _record_success(model_name)
+                return parsed
+            except Exception as exc:
+                _record_failure(f"Gemini {model_name}", exc)
+    else:
+        _record_failure("Gemini", RuntimeError("GEMINI_API_KEY not configured"))
+
+    # 2. NVIDIA NIM (primary -> backup)
+    nvidia_key = get_nvidia_api_key()
+    if nvidia_key:
+        for model_name in (get_nvidia_primary_model(), get_nvidia_backup_model()):
+            try:
+                parsed = _call_openai_compat(
+                    provider_label="NVIDIA",
+                    api_key=nvidia_key,
+                    base_url=NVIDIA_BASE_URL,
+                    timeout=35.0,
+                    model=model_name,
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt,
+                    response_schema=response_schema,
+                    temperature=temperature,
+                )
+                _record_success(model_name)
+                return parsed
+            except (AuthenticationError, PermissionDeniedError) as exc:
+                _record_failure(f"NVIDIA {model_name}", exc)
+                break
+            except (NotFoundError, APIStatusError) as exc:
+                status = getattr(exc, "status_code", None)
+                _record_failure(f"NVIDIA {model_name}", exc)
+                if status in (401, 403):
+                    break
+            except Exception as exc:
+                _record_failure(f"NVIDIA {model_name}", exc)
+    else:
+        logger.info("[LLM] NVIDIA_API_KEY not configured; skipping NVIDIA NIM.")
+
+    # 3. Groq (primary -> backup)
+    groq_key = get_groq_api_key()
+    if groq_key:
+        for model_name in (get_groq_primary_model(), get_groq_backup_model()):
+            try:
+                parsed = _call_openai_compat(
+                    provider_label="Groq",
+                    api_key=groq_key,
+                    base_url=GROQ_BASE_URL,
+                    timeout=30.0,
+                    model=model_name,
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt,
+                    response_schema=response_schema,
+                    temperature=temperature,
+                )
+                _record_success(model_name)
+                return parsed
+            except (AuthenticationError, PermissionDeniedError) as exc:
+                _record_failure(f"Groq {model_name}", exc)
+                break
+            except Exception as exc:
+                _record_failure(f"Groq {model_name}", exc)
+    else:
+        logger.info("[LLM] GROQ_API_KEY not configured; skipping Groq.")
+
+    if stats is not None:
+        stats["keyword_fallback"] = stats.get("keyword_fallback", 0) + 1
+    warning_msg = f"All LLM providers failed ({first_failure_reason or 'no keys'}); using keyword fallback."
+    logger.warning("[LLM] %s", warning_msg)
+    _capture_sentry_all_failed_warning(warning_msg)
+    return None
 
 
 def _fallback_image_for_category(category: str) -> str:
@@ -199,50 +509,93 @@ def _build_batch_payload(
     return json.dumps(payload, ensure_ascii=False, indent=2)
 
 
+def _keyword_classify_category(text: str) -> str:
+    lowered = text.lower()
+    if any(k in lowered for k in ("alert", "warning", "landslide", "flood", "rain", "snow", "accident", "fire", "cloudburst", "closure", "चेतावनी", "भूस्खलन", "बारिश", "हादसा")):
+        return "Alerts"
+    if any(k in lowered for k in ("cabinet", "cm ", "chief minister", "dhami", "govt", "government", "assembly", "court", "policy", "election", "मंत्रिमंडल", "सरकार", "मुख्यमंत्री")):
+        return "Government"
+    if any(k in lowered for k in ("highway", "road", "railway", "airport", "project", "ropeway", "metro", "solar", "hospital", "school", "tunnel", "परियोजना", "सड़क", "रेलवे")):
+        return "Development"
+    if any(k in lowered for k in ("award", "tiger", "conservation", "record", "tourism", "festival", "success", "medal", "सम्मान", "पर्यटन", "उपलब्धि")):
+        return "Good News"
+    return "Local"
+
+
+def _keyword_fallback_articles(batch: list[RawArticle]) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    for raw in batch:
+        combined = f"{raw.headline} {raw.summary_snippet}"
+        category = _keyword_classify_category(combined)
+        district = normalize_district(combined)
+        lowered = combined.lower()
+        is_haldwani = any(area.lower() in lowered for area in HALDWANI_LOCAL_AREAS)
+        tier = "major" if category == "Alerts" else "routine"
+        snippet = (raw.summary_snippet or "").strip()
+        summary = snippet[:280] if snippet and snippet != raw.headline else f"{raw.headline}. Reported by {raw.source_name}."
+        records.append(
+            {
+                "headline": raw.headline.strip(),
+                "summary": summary,
+                "headline_hi": raw.headline.strip() if raw.original_language == "hi" else None,
+                "summary_hi": summary if raw.original_language == "hi" else None,
+                "category": category,
+                "district": district,
+                "source_name": raw.source_name,
+                "original_url": raw.original_url,
+                "image_url": raw.image_url or _fallback_image_for_category(category),
+                "original_language": raw.original_language,
+                "importance_tier": tier,
+                "is_local_haldwani": is_haldwani,
+                "expires_at": _compute_expires_at(raw.published_at, tier),
+                "published_at": raw.published_at.isoformat(),
+            }
+        )
+    return records
+
+
 def process_articles(
     raw_articles: list[RawArticle],
     active_developing: list[dict[str, Any]] | None = None,
+    *,
+    simulate_gemini_fail: bool = False,
+    stats: dict[str, int] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Process raw articles in batches using `gemini-3.5-flash-lite`.
-
-    Returns `(new_articles, developing_updates)`.
-    """
+    """Process raw articles in small batches with multi-provider LLM failover."""
     if not raw_articles:
         return [], []
-
-    api_key = get_gemini_api_key()
-    if not api_key:
-        raise RuntimeError("Missing GEMINI_API_KEY in environment.")
 
     active_list = active_developing or []
     valid_developing_ids = {
         str(story["id"]) for story in active_list if story.get("id")
     }
 
-    client = genai.Client(api_key=api_key)
     processed_records: list[dict[str, Any]] = []
     developing_updates: list[dict[str, Any]] = []
     seen_urls: set[str] = set()
     seen_developing_updates: set[str] = set()
 
-    for start in range(0, len(raw_articles), GEMINI_BATCH_SIZE):
+    slices = list(range(0, len(raw_articles), GEMINI_BATCH_SIZE))
+    for slice_idx, start in enumerate(slices):
+        if slice_idx > 0:
+            time.sleep(LLM_BATCH_PAUSE_SECONDS)
+
         batch = raw_articles[start : start + GEMINI_BATCH_SIZE]
         prompt = _build_batch_payload(batch, active_list)
+        parsed = call_llm_with_fallback(
+            system_prompt=_SYSTEM_PROMPT,
+            user_prompt=prompt,
+            response_schema=ProcessedBatch,
+            temperature=0.2,
+            simulate_gemini_fail=simulate_gemini_fail,
+            stats=stats,
+        )
 
-        try:
-            response = client.models.generate_content(
-                model=GEMINI_MODEL,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=_SYSTEM_PROMPT,
-                    response_mime_type="application/json",
-                    response_schema=ProcessedBatch,
-                    temperature=0.2,
-                ),
-            )
-            parsed = ProcessedBatch.model_validate_json(response.text)
-        except Exception as exc:
-            logger.error("Gemini batch processing failed for slice %d: %s", start, exc)
+        if parsed is None:
+            for rec in _keyword_fallback_articles(batch):
+                if rec["original_url"] not in seen_urls:
+                    seen_urls.add(rec["original_url"])
+                    processed_records.append(rec)
             continue
 
         for item in parsed.kept_articles:
@@ -259,7 +612,6 @@ def process_articles(
             )
             expires_at = _compute_expires_at(raw.published_at, tier)
 
-            # Follow-up update to an existing developing story
             update_id = (item.updates_developing_id or "").strip()
             if (
                 update_id
@@ -303,7 +655,7 @@ def process_articles(
             )
 
     logger.info(
-        "Gemini processed %d raw candidates into %d new articles and %d developing updates.",
+        "Processed %d raw candidates into %d new articles and %d developing updates.",
         len(raw_articles),
         len(processed_records),
         len(developing_updates),
@@ -311,16 +663,16 @@ def process_articles(
     return processed_records, developing_updates
 
 
-def generate_daily_brief(articles: list[dict[str, Any]]) -> dict[str, Any] | None:
+def generate_daily_brief(
+    articles: list[dict[str, Any]],
+    *,
+    simulate_gemini_fail: bool = False,
+    stats: dict[str, int] | None = None,
+) -> dict[str, Any] | None:
     """Generate a 4-5 bullet bilingual 'Today in 60 Seconds' brief."""
     if not articles:
         return None
 
-    api_key = get_gemini_api_key()
-    if not api_key:
-        raise RuntimeError("Missing GEMINI_API_KEY in environment.")
-
-    # Prioritize developing & major stories first
     tier_rank = {"developing": 0, "major": 1, "routine": 2}
     ordered = sorted(
         articles,
@@ -342,95 +694,47 @@ def generate_daily_brief(articles: list[dict[str, Any]]) -> dict[str, Any] | Non
         indent=2,
     )
 
-    client = genai.Client(api_key=api_key)
-    try:
-        response = client.models.generate_content(
-            model=GEMINI_MODEL,
-            contents=payload,
-            config=types.GenerateContentConfig(
-                system_instruction=_BRIEF_SYSTEM_PROMPT,
-                response_mime_type="application/json",
-                response_schema=DailyBriefSchema,
-                temperature=0.2,
-            ),
-        )
-        parsed = DailyBriefSchema.model_validate_json(response.text)
-    except Exception as exc:
-        logger.error("Failed to generate daily brief via Gemini: %s", exc)
-        return None
+    parsed = call_llm_with_fallback(
+        system_prompt=_BRIEF_SYSTEM_PROMPT,
+        user_prompt=payload,
+        response_schema=DailyBriefSchema,
+        temperature=0.2,
+        simulate_gemini_fail=simulate_gemini_fail,
+        stats=stats,
+    )
+
+    ist_today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date().isoformat()
+    if parsed is None:
+        bullets_en = [str(a.get("headline") or "").strip() for a in ordered[:5] if a.get("headline")]
+        bullets_hi = [
+            str(a.get("headline_hi") or a.get("headline") or "").strip()
+            for a in ordered[:5]
+            if a.get("headline_hi") or a.get("headline")
+        ]
+        if not bullets_en:
+            return None
+        return {
+            "brief_date": ist_today,
+            "bullets_en": bullets_en,
+            "bullets_hi": bullets_hi or bullets_en,
+        }
 
     bullets_en = [b.strip() for b in parsed.bullets_en if b.strip()][:5]
     bullets_hi = [b.strip() for b in parsed.bullets_hi if b.strip()][:5]
-    if not bullets_en or not bullets_hi:
+    if not bullets_en:
         return None
 
-    ist_today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date().isoformat()
-    logger.info("Generated daily brief for %s (%d EN / %d HI bullets).", ist_today, len(bullets_en), len(bullets_hi))
+    logger.info(
+        "Generated daily brief for %s (%d EN / %d HI bullets).",
+        ist_today,
+        len(bullets_en),
+        len(bullets_hi),
+    )
     return {
         "brief_date": ist_today,
         "bullets_en": bullets_en,
-        "bullets_hi": bullets_hi,
+        "bullets_hi": bullets_hi or bullets_en,
     }
-
-
-class ProcessedJobItem(BaseModel):
-    index: int = Field(description="0-based index of the kept input job update.")
-    title: str = Field(
-        description="Crisp English title (translate if Hindi, keep exam/post names accurate)."
-    )
-    organization: Literal[
-        "UKSSSC",
-        "UKPSC",
-        "Uttarakhand Police",
-        "High Court Nainital",
-        "Other",
-    ]
-    update_type: Literal[
-        "Vacancy",
-        "Admit Card",
-        "Result",
-        "Answer Key",
-        "Syllabus / Notice",
-    ]
-    vacancies: str | None = Field(
-        default=None,
-        description="Number of posts if mentioned (e.g. '186 Posts'), else null.",
-    )
-    qualification: str | None = Field(
-        default=None,
-        description="Minimum qualification if mentioned (e.g. '12th Pass', 'Graduate', 'Diploma'), else null.",
-    )
-    last_date: str | None = Field(
-        default=None,
-        description="Application deadline in YYYY-MM-DD format if explicitly stated, else null.",
-    )
-    summary: str = Field(
-        description="1 to 2 concise, factual English sentences summarizing the recruitment or exam update."
-    )
-
-
-class ProcessedJobBatch(BaseModel):
-    kept_jobs: list[ProcessedJobItem] = Field(
-        description="Relevant, unique Uttarakhand govt job and exam updates after deduplication."
-    )
-
-
-_JOBS_SYSTEM_PROMPT = f"""You are an editor for the "Uttarakhand Daily — Govt Jobs & Exams" board.
-
-Given a JSON list of candidate recruitment and exam notices related to Uttarakhand:
-1. Keep only genuinely relevant Uttarakhand government job, exam, admit card, result, answer key, or syllabus updates (drop unrelated national news, spam, or generic coaching ads).
-2. Deduplicate near-identical updates covering the exact same recruitment/notice (prefer `origin_hint: "uksssc_portal"` or the clearest official details).
-3. Translate any Hindi text cleanly into crisp English.
-4. For each kept item, return:
-   - `index`: exact 0-based `index` from the input list.
-   - `title`: concise, clear English title.
-   - `organization`: strictly one of {list(JOB_ORGANIZATIONS)}.
-   - `update_type`: strictly one of {list(JOB_UPDATE_TYPES)}.
-   - `vacancies`: e.g. "186 Posts" if explicitly mentioned, otherwise null.
-   - `qualification`: e.g. "12th Pass", "Graduate", "Diploma", "B.Tech" if mentioned, otherwise null.
-   - `last_date`: YYYY-MM-DD if a deadline is explicitly stated, otherwise null.
-   - `summary`: 1-2 crisp, factual English sentences without hype or clickbait.
-"""
 
 
 def _validate_iso_date(raw_date: str | None) -> str | None:
@@ -443,20 +747,68 @@ def _validate_iso_date(raw_date: str | None) -> str | None:
         return None
 
 
-def process_job_updates(raw_jobs: list[RawJobUpdate]) -> list[dict[str, Any]]:
-    """Classify and enrich Uttarakhand govt job updates using `gemini-3.5-flash-lite`."""
+def _keyword_fallback_jobs(batch: list[RawJobUpdate]) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    for raw in batch:
+        lowered = f"{raw.title} {raw.snippet}".lower()
+        if "uksssc" in lowered:
+            org = "UKSSSC"
+        elif "ukpsc" in lowered:
+            org = "UKPSC"
+        elif "police" in lowered:
+            org = "Uttarakhand Police"
+        elif "high court" in lowered:
+            org = "High Court Nainital"
+        else:
+            org = "Other"
+
+        if "admit card" in lowered:
+            utype = "Admit Card"
+        elif "answer key" in lowered:
+            utype = "Answer Key"
+        elif "result" in lowered:
+            utype = "Result"
+        elif "syllabus" in lowered or "notice" in lowered:
+            utype = "Syllabus / Notice"
+        else:
+            utype = "Vacancy"
+
+        snippet = (raw.snippet or "").strip()
+        summary = snippet[:260] if snippet and snippet != raw.title else f"{raw.title} ({raw.source_name})."
+        records.append(
+            {
+                "title": raw.title.strip(),
+                "organization": org,
+                "update_type": utype,
+                "vacancies": None,
+                "qualification": None,
+                "last_date": None,
+                "summary": summary,
+                "apply_url": raw.apply_url,
+                "published_at": raw.published_at.isoformat(),
+            }
+        )
+    return records
+
+
+def process_job_updates(
+    raw_jobs: list[RawJobUpdate],
+    *,
+    simulate_gemini_fail: bool = False,
+    stats: dict[str, int] | None = None,
+) -> list[dict[str, Any]]:
+    """Classify and enrich Uttarakhand govt job updates with LLM failover."""
     if not raw_jobs:
         return []
 
-    api_key = get_gemini_api_key()
-    if not api_key:
-        raise RuntimeError("Missing GEMINI_API_KEY in environment.")
-
-    client = genai.Client(api_key=api_key)
     processed_records: list[dict[str, Any]] = []
     seen_urls: set[str] = set()
 
-    for start in range(0, len(raw_jobs), GEMINI_BATCH_SIZE):
+    slices = list(range(0, len(raw_jobs), GEMINI_BATCH_SIZE))
+    for slice_idx, start in enumerate(slices):
+        if slice_idx > 0:
+            time.sleep(LLM_BATCH_PAUSE_SECONDS)
+
         batch = raw_jobs[start : start + GEMINI_BATCH_SIZE]
         payload = json.dumps(
             [
@@ -473,20 +825,20 @@ def process_job_updates(raw_jobs: list[RawJobUpdate]) -> list[dict[str, Any]]:
             indent=2,
         )
 
-        try:
-            response = client.models.generate_content(
-                model=GEMINI_MODEL,
-                contents=payload,
-                config=types.GenerateContentConfig(
-                    system_instruction=_JOBS_SYSTEM_PROMPT,
-                    response_mime_type="application/json",
-                    response_schema=ProcessedJobBatch,
-                    temperature=0.1,
-                ),
-            )
-            parsed = ProcessedJobBatch.model_validate_json(response.text)
-        except Exception as exc:
-            logger.error("Gemini jobs batch failed for slice %d: %s", start, exc)
+        parsed = call_llm_with_fallback(
+            system_prompt=_JOBS_SYSTEM_PROMPT,
+            user_prompt=payload,
+            response_schema=ProcessedJobBatch,
+            temperature=0.1,
+            simulate_gemini_fail=simulate_gemini_fail,
+            stats=stats,
+        )
+
+        if parsed is None:
+            for rec in _keyword_fallback_jobs(batch):
+                if rec["apply_url"] not in seen_urls:
+                    seen_urls.add(rec["apply_url"])
+                    processed_records.append(rec)
             continue
 
         for item in parsed.kept_jobs:
@@ -518,7 +870,7 @@ def process_job_updates(raw_jobs: list[RawJobUpdate]) -> list[dict[str, Any]]:
             )
 
     logger.info(
-        "Gemini processed %d raw job updates into %d unique records.",
+        "Processed %d raw job updates into %d unique records.",
         len(raw_jobs),
         len(processed_records),
     )
