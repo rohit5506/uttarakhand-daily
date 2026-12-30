@@ -172,12 +172,19 @@ export function Navbar({
             <input
               id="portal-search"
               name="q"
-              type="search"
+              type="text"
+              readOnly
               value={searchQuery}
-              onChange={(e) => onSearchChange(e.target.value)}
+              onClick={() => setGlobalSearchOpen(true)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " " || e.key.length === 1) {
+                  e.preventDefault();
+                  setGlobalSearchOpen(true);
+                }
+              }}
               placeholder={searchPlaceholder}
               aria-label={searchPlaceholder}
-              className="w-full rounded-full border border-stone-200 bg-white py-2 pl-9 pr-20 text-sm text-stone-900 placeholder-stone-400 shadow-sm transition-colors focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder-zinc-500 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20"
+              className="w-full cursor-pointer rounded-full border border-stone-200 bg-white py-2 pl-9 pr-14 text-sm text-stone-900 placeholder-stone-400 shadow-sm transition-colors hover:border-emerald-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder-zinc-500 dark:hover:border-emerald-600 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20"
             />
             {searchQuery ? (
               <button
