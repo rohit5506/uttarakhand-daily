@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { MOCK_ARTICLES } from "@/lib/mock-articles";
+import { checkRateLimit } from "@/lib/ratelimit";
 import { redisGet, redisSet } from "@/lib/redis";
 import { getSupabaseClient } from "@/lib/supabase";
 
@@ -33,7 +34,10 @@ function getMockDistrictCounts(): { counts: Record<string, number>; total: numbe
   return { counts, total: MOCK_ARTICLES.length };
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const limited = await checkRateLimit(request);
+  if (limited) return limited;
+
   if (!isSupabaseConfigured()) {
     return NextResponse.json(
       { ...getMockDistrictCounts(), cache: "BYPASS" },

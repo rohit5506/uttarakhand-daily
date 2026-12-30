@@ -17,9 +17,10 @@ import {
   useSearchBox,
 } from "react-instantsearch";
 
-import type {
-  ArticlesApiResponse,
-  JobsApiResponse,
+import {
+  safeExternalUrl,
+  type ArticlesApiResponse,
+  type JobsApiResponse,
 } from "@/lib/types";
 
 type SearchScope = "all" | "news" | "job";
@@ -94,7 +95,7 @@ function AlgoliaHitList({ onClose }: { onClose: () => void }) {
         const tag = isJob
           ? hit.organization || hit.update_type || "Govt Job"
           : hit.district || hit.category || "Uttarakhand";
-        const href = hit.url || "#";
+        const href = safeExternalUrl(hit.url);
 
         return (
           <li key={hit.objectID}>
@@ -251,7 +252,7 @@ function SupabaseFallbackSearch({
               return (
                 <li key={item.id}>
                   <a
-                    href={item.url}
+                    href={safeExternalUrl(item.url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={onClose}

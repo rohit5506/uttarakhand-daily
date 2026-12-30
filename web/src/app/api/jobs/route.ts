@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { MOCK_JOBS } from "@/lib/mock-jobs";
+import { checkRateLimit } from "@/lib/ratelimit";
 import {
   buildJobsCacheKey,
   FEED_CACHE_TTL_SECONDS,
@@ -63,6 +64,9 @@ function filterMockJobs(type: JobFilter, query: string): GovtJob[] {
 }
 
 export async function GET(request: NextRequest) {
+  const limited = await checkRateLimit(request);
+  if (limited) return limited;
+
   const { searchParams } = new URL(request.url);
   const type = normalizeJobType(searchParams.get("type"));
   const query = sanitizeSearchTerm(searchParams.get("q") || "");

@@ -10,7 +10,12 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { formatRelativeTime, type Article, type Lang } from "@/lib/types";
+import {
+  formatRelativeTime,
+  safeExternalUrl,
+  type Article,
+  type Lang,
+} from "@/lib/types";
 import { CategoryBadge } from "./CategoryBadge";
 
 interface ArticleModalProps {
@@ -169,7 +174,7 @@ export function ArticleModal({
 
             <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
               <a
-                href={article.original_url}
+                href={safeExternalUrl(article.original_url)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:focus-visible:ring-emerald-400 dark:focus-visible:ring-offset-zinc-900"

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { checkRateLimit } from "@/lib/ratelimit";
 import { redisGet, redisSet } from "@/lib/redis";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,10 @@ export interface CityWeather {
   weatherCode: number;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const limited = await checkRateLimit(request);
+  if (limited) return limited;
+
   try {
     const cached = await redisGet<CityWeather[]>(WEATHER_CACHE_KEY);
     if (cached && cached.length > 0) {

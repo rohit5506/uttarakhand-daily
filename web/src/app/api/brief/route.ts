@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { checkRateLimit } from "@/lib/ratelimit";
 import { FEED_CACHE_TTL_SECONDS, redisGet, redisSet } from "@/lib/redis";
 import { getSupabaseClient } from "@/lib/supabase";
 import type { DailyBrief } from "@/lib/types";
@@ -15,7 +16,10 @@ function isSupabaseConfigured(): boolean {
   return Boolean(url && key && /^https?:\/\//i.test(url.trim()));
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const limited = await checkRateLimit(request);
+  if (limited) return limited;
+
   if (!isSupabaseConfigured()) {
     return NextResponse.json(
       { brief: null, cache: "BYPASS" },

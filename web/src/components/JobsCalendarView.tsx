@@ -8,7 +8,7 @@ import {
   FileText,
 } from "lucide-react";
 
-import type { GovtJob } from "@/lib/types";
+import { safeExternalUrl, type GovtJob } from "@/lib/types";
 import { getDeadlineInfo } from "./JobCard";
 
 interface JobsCalendarViewProps {
@@ -104,7 +104,7 @@ export function JobsCalendarView({
                       </button>
                       {job.mirrored_pdf_url && (
                         <a
-                          href={job.mirrored_pdf_url}
+                          href={safeExternalUrl(job.mirrored_pdf_url)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
@@ -114,7 +114,7 @@ export function JobsCalendarView({
                         </a>
                       )}
                       <a
-                        href={job.apply_url}
+                        href={safeExternalUrl(job.apply_url)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 rounded-full bg-emerald-800 px-3.5 py-1.5 text-xs font-semibold text-stone-50 hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
@@ -151,7 +151,7 @@ export function JobsCalendarView({
                   </div>
                 </div>
                 <a
-                  href={job.apply_url}
+                  href={safeExternalUrl(job.apply_url)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="shrink-0 font-semibold text-emerald-700 hover:underline dark:text-emerald-400"

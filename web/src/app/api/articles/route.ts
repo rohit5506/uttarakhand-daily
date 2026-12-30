@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { MOCK_ARTICLES } from "@/lib/mock-articles";
+import { checkRateLimit } from "@/lib/ratelimit";
 import {
   buildFeedCacheKey,
   FEED_CACHE_TTL_SECONDS,
@@ -89,6 +90,9 @@ function sanitizeSearchTerm(raw: string): string {
 }
 
 export async function GET(request: NextRequest) {
+  const limited = await checkRateLimit(request);
+  if (limited) return limited;
+
   const { searchParams } = new URL(request.url);
   const category = normalizeCategory(searchParams.get("category"));
   const district = (searchParams.get("district") || "").trim().slice(0, 50);

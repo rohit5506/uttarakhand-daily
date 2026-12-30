@@ -107,6 +107,19 @@ export interface JobsApiResponse {
   query: string;
 }
 
+export function safeExternalUrl(rawUrl: string | null | undefined): string {
+  if (!rawUrl) return "#";
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.toString();
+    }
+    return "#";
+  } catch {
+    return "#";
+  }
+}
+
 export function formatRelativeTime(isoDate: string): string {
   const date = new Date(isoDate);
   if (Number.isNaN(date.getTime())) return "";
