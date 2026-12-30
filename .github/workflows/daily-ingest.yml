@@ -1,5 +1,12 @@
 name: Daily News Ingestion
 
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-ingest
+  cancel-in-progress: false
+
 on:
   schedule:
     # Runs daily at 01:30 UTC (07:00 AM IST)
@@ -9,6 +16,7 @@ on:
 jobs:
   ingest:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
