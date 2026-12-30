@@ -15,6 +15,7 @@ import logging
 import sys
 
 from backend.cache import invalidate_jobs_cache, invalidate_news_and_brief_cache
+from backend.config import MAX_ARTICLES_PER_RUN, MAX_JOBS_PER_RUN
 from backend.db import (
     get_active_developing_articles,
     get_existing_job_urls,
@@ -39,6 +40,7 @@ from backend.sources.jobs_fetcher import JobsSource
 from backend.storage import (
     is_pdf_url,
     mirror_pdf_from_url,
+    reset_upload_budget,
     upload_image_from_url,
     url_hash,
 )
@@ -96,6 +98,14 @@ def run_ingestion(
     if not new_candidates:
         logger.info("All fetched articles are already in Supabase; skipping Gemini call.")
         return {"count": 0, "articles": [], "daily_brief": None}
+
+    if len(new_candidates) > MAX_ARTICLES_PER_RUN:
+        logger.info(
+            "Capping news candidates from %d to MAX_ARTICLES_PER_RUN=%d.",
+            len(new_candidates),
+            MAX_ARTICLES_PER_RUN,
+        )
+        new_candidates = new_candidates[:MAX_ARTICLES_PER_RUN]
 
     processed, developing_updates = process_articles(
         new_candidates,
@@ -186,6 +196,14 @@ def run_jobs_ingestion(*, dry_run: bool = False) -> dict[str, object]:
         logger.info("All fetched job updates are already in Supabase; skipping Gemini call.")
         return {"count": 0, "govt_jobs": []}
 
+    if len(new_candidates) > MAX_JOBS_PER_RUN:
+        logger.info(
+            "Capping job candidates from %d to MAX_JOBS_PER_RUN=%d.",
+            len(new_candidates),
+            MAX_JOBS_PER_RUN,
+        )
+        new_candidates = new_candidates[:MAX_JOBS_PER_RUN]
+
     processed = process_job_updates(new_candidates)
     if not processed:
         logger.info("No job updates remained after Gemini processing.")
@@ -242,6 +260,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     had_error = False
+    reset_upload_budget()
     news_articles: list[dict] = []
     daily_brief: dict | None = None
     govt_jobs: list[dict] = []
