@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Activity, ArrowRight, Briefcase, Clock, Newspaper, ShieldCheck } from "lucide-react";
+import { Activity, ArrowRight, Briefcase, Clock, Mail, Newspaper, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
 import { requireAdminOrRedirect } from "@/lib/admin-auth";
@@ -57,7 +57,7 @@ export default async function AdminOverviewPage() {
         )}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="rounded-2xl border border-stone-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
           <div className="flex items-center justify-between text-xs font-medium text-stone-500 dark:text-zinc-400">
             <span>System State</span>
@@ -99,6 +99,20 @@ export default async function AdminOverviewPage() {
           </div>
           <p className="mt-3 text-2xl font-bold text-stone-900 dark:text-zinc-100">
             {summary.activeJobsCount}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-stone-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="flex items-center justify-between text-xs font-medium text-stone-500 dark:text-zinc-400">
+            <span>Active Subscribers</span>
+            <Mail className="h-4 w-4" />
+          </div>
+          <p className="mt-3 text-2xl font-bold text-stone-900 dark:text-zinc-100">
+            {summary.subscribersSummary.activeTotal}
+          </p>
+          <p className="mt-1 text-[11px] text-stone-500 dark:text-zinc-400">
+            {summary.subscribersSummary.dailyBriefOptIns} brief &middot;{" "}
+            {summary.subscribersSummary.govtJobsOptIns} jobs
           </p>
         </div>
       </div>

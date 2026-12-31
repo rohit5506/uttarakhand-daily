@@ -28,6 +28,11 @@ export interface AdminHealthSummary {
   lastSyncedAt: string | null;
   activeArticlesCount: number;
   activeJobsCount: number;
+  subscribersSummary: {
+    activeTotal: number;
+    dailyBriefOptIns: number;
+    govtJobsOptIns: number;
+  };
   services: {
     supabase: { ok: boolean; label: string };
     redis: { ok: boolean; label: string };
@@ -156,6 +161,11 @@ export async function getAdminHealthSummary(): Promise<AdminHealthSummary> {
         lastSyncedAt: previewRuns[0]?.started_at || null,
         activeArticlesCount: 38,
         activeJobsCount: 16,
+        subscribersSummary: {
+          activeTotal: 42,
+          dailyBriefOptIns: 37,
+          govtJobsOptIns: 31,
+        },
         services: {
           supabase: { ok: true, label: "Preview Mode" },
           redis: redisStatus.ok ? redisStatus : { ok: true, label: "Preview Mode" },
@@ -173,6 +183,11 @@ export async function getAdminHealthSummary(): Promise<AdminHealthSummary> {
       lastSyncedAt: null,
       activeArticlesCount: 0,
       activeJobsCount: 0,
+      subscribersSummary: {
+        activeTotal: 0,
+        dailyBriefOptIns: 0,
+        govtJobsOptIns: 0,
+      },
       services: {
         supabase: { ok: false, label: "Not Configured" },
         redis: redisStatus,
@@ -190,7 +205,14 @@ export async function getAdminHealthSummary(): Promise<AdminHealthSummary> {
     });
 
     const nowIso = new Date().toISOString();
-    const [runsRes, articlesCountRes, jobsCountRes] = await Promise.all([
+    const [
+      runsRes,
+      articlesCountRes,
+      jobsCountRes,
+      subTotalRes,
+      subBriefRes,
+      subJobsRes,
+    ] = await Promise.all([
       supabase
         .from("pipeline_runs")
         .select("*")
@@ -203,6 +225,20 @@ export async function getAdminHealthSummary(): Promise<AdminHealthSummary> {
       supabase
         .from("govt_jobs")
         .select("id", { count: "exact", head: true }),
+      supabase
+        .from("subscribers")
+        .select("id", { count: "exact", head: true })
+        .eq("is_active", true),
+      supabase
+        .from("subscribers")
+        .select("id", { count: "exact", head: true })
+        .eq("is_active", true)
+        .eq("wants_daily_brief", true),
+      supabase
+        .from("subscribers")
+        .select("id", { count: "exact", head: true })
+        .eq("is_active", true)
+        .eq("wants_govt_jobs", true),
     ]);
 
     const supabaseOk = !articlesCountRes.error && !jobsCountRes.error;
@@ -238,6 +274,11 @@ export async function getAdminHealthSummary(): Promise<AdminHealthSummary> {
       lastSyncedAt,
       activeArticlesCount: articlesCountRes.count ?? 0,
       activeJobsCount: jobsCountRes.count ?? 0,
+      subscribersSummary: {
+        activeTotal: subTotalRes.count ?? 0,
+        dailyBriefOptIns: subBriefRes.count ?? 0,
+        govtJobsOptIns: subJobsRes.count ?? 0,
+      },
       services: {
         supabase: { ok: supabaseOk, label: supabaseOk ? "Connected" : "Error" },
         redis: redisStatus,
@@ -260,6 +301,11 @@ export async function getAdminHealthSummary(): Promise<AdminHealthSummary> {
       lastSyncedAt: null,
       activeArticlesCount: 0,
       activeJobsCount: 0,
+      subscribersSummary: {
+        activeTotal: 0,
+        dailyBriefOptIns: 0,
+        govtJobsOptIns: 0,
+      },
       services: {
         supabase: { ok: false, label: "Connection Failed" },
         redis: redisStatus,

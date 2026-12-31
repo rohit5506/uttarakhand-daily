@@ -161,13 +161,31 @@ CREATE TABLE IF NOT EXISTS public.pipeline_runs (
     r2_pdfs_mirrored INTEGER NOT NULL DEFAULT 0,
     algolia_records_synced INTEGER NOT NULL DEFAULT 0,
     telegram_sent BOOLEAN NOT NULL DEFAULT false,
+    emails_sent INTEGER NOT NULL DEFAULT 0,
     llm_usage JSONB NOT NULL DEFAULT '{}'::jsonb,
     failed_sources JSONB NOT NULL DEFAULT '[]'::jsonb,
     error_summary TEXT
 );
+
+ALTER TABLE public.pipeline_runs
+    ADD COLUMN IF NOT EXISTS emails_sent INTEGER NOT NULL DEFAULT 0;
 
 CREATE INDEX IF NOT EXISTS idx_pipeline_runs_started_at_desc
     ON public.pipeline_runs (started_at DESC);
 
 ALTER TABLE public.pipeline_runs ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.pipeline_runs FROM anon, authenticated;
+
+-- Bot-protected Email Digest & Govt Job Alerts Subscribers (Admin / Service Role ONLY)
+CREATE TABLE IF NOT EXISTS public.subscribers (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    email TEXT NOT NULL UNIQUE,
+    wants_daily_brief BOOLEAN NOT NULL DEFAULT true,
+    wants_govt_jobs BOOLEAN NOT NULL DEFAULT true,
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    unsubscribe_token TEXT NOT NULL UNIQUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.subscribers ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.subscribers FROM anon, authenticated;

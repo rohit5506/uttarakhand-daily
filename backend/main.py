@@ -32,6 +32,7 @@ from backend.db import (
     upsert_daily_brief,
     upsert_jobs,
 )
+from backend.email_notifier import format_email_dry_run_preview, send_email_digest
 from backend.notifier import format_daily_telegram_message, send_telegram_alert
 from backend.processor import (
     generate_daily_brief,
@@ -404,6 +405,7 @@ def main(argv: list[str] | None = None) -> int:
     jobs_upserted = 0
     algolia_records_synced = 0
     telegram_sent = False
+    emails_sent = 0
     failed_sources: list[str] = []
     error_messages: list[str] = []
 
@@ -475,6 +477,21 @@ def main(argv: list[str] | None = None) -> int:
                 print("=== END TELEGRAM PREVIEW ===")
             elif not had_error:
                 telegram_sent = send_telegram_alert(telegram_message)
+
+        if args.dry_run:
+            print("\n=== EMAIL DIGEST PREVIEW ===")
+            print(
+                format_email_dry_run_preview(
+                    daily_brief=daily_brief,
+                    govt_jobs=govt_jobs,
+                )
+            )
+            print("=== END EMAIL DIGEST PREVIEW ===")
+        elif not had_error and (daily_brief or govt_jobs):
+            emails_sent = send_email_digest(
+                daily_brief=daily_brief,
+                govt_jobs=govt_jobs,
+            )
     except Exception as exc:
         unhandled_error = True
         had_error = True
@@ -513,6 +530,7 @@ def main(argv: list[str] | None = None) -> int:
             "r2_pdfs_mirrored": int(r2_usage.get("pdf_uploads_used") or 0),
             "algolia_records_synced": algolia_records_synced,
             "telegram_sent": telegram_sent,
+            "emails_sent": emails_sent,
             "llm_usage": dict(llm_stats),
             "failed_sources": deduped_failed_sources,
             "error_summary": _sanitize_error_summary(error_messages),

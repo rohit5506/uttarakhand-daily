@@ -9,6 +9,7 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@marsidev/react-turnstile": "^1.8.0",
     "@sentry/nextjs": "^11.30.0",
     "@supabase/supabase-js": "^2.49.1",
     "@upstash/ratelimit": "^2.2.4",

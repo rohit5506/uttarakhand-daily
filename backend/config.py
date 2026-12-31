@@ -286,3 +286,40 @@ def get_groq_primary_model() -> str:
 
 def get_groq_backup_model() -> str:
     return (os.getenv("GROQ_BACKUP_MODEL") or "openai/gpt-oss-20b").strip()
+
+
+def get_email_provider() -> str:
+    return (os.getenv("EMAIL_PROVIDER") or "").strip().lower()
+
+
+def get_resend_api_key() -> str:
+    return (os.getenv("RESEND_API_KEY") or "").strip()
+
+
+def get_resend_from_email() -> str:
+    return (os.getenv("RESEND_FROM_EMAIL") or "onboarding@resend.dev").strip()
+
+
+def get_smtp_host() -> str:
+    return (os.getenv("SMTP_HOST") or "smtp.gmail.com").strip()
+
+
+def get_smtp_port() -> int:
+    raw = (os.getenv("SMTP_PORT") or "587").strip()
+    try:
+        return int(raw)
+    except ValueError:
+        return 587
+
+
+def get_smtp_user() -> str:
+    return (os.getenv("SMTP_USER") or "").strip()
+
+
+def get_smtp_password() -> str:
+    # Strip spaces from 16-char Gmail App Passwords
+    return (os.getenv("SMTP_PASSWORD") or "").replace(" ", "").strip()
+
+
+def get_smtp_from_name() -> str:
+    return (os.getenv("SMTP_FROM_NAME") or "Uttarakhand Daily").strip()

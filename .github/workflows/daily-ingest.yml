@@ -62,4 +62,12 @@ jobs:
           NVIDIA_BACKUP_MODEL: ${{ vars.NVIDIA_BACKUP_MODEL }}
           GROQ_PRIMARY_MODEL: ${{ vars.GROQ_PRIMARY_MODEL }}
           GROQ_BACKUP_MODEL: ${{ vars.GROQ_BACKUP_MODEL }}
+          EMAIL_PROVIDER: ${{ vars.EMAIL_PROVIDER }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          RESEND_FROM_EMAIL: ${{ vars.RESEND_FROM_EMAIL }}
+          SMTP_HOST: ${{ vars.SMTP_HOST }}
+          SMTP_PORT: ${{ vars.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_FROM_NAME: ${{ vars.SMTP_FROM_NAME }}
         run: python backend/main.py

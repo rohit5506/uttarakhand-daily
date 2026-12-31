@@ -229,3 +229,19 @@ def prune_old_pipeline_runs(days: int = 90) -> None:
         client.table("pipeline_runs").delete().lt("started_at", cutoff).execute()
     except Exception as exc:
         logger.warning("Failed to prune old pipeline_runs rows: %s", exc)
+
+
+def get_active_subscribers() -> list[dict[str, Any]]:
+    """Fetch active email subscribers (server-side only; never log raw emails)."""
+    try:
+        client = _create_supabase_client()
+        response = (
+            client.table("subscribers")
+            .select("email,wants_daily_brief,wants_govt_jobs,unsubscribe_token")
+            .eq("is_active", True)
+            .execute()
+        )
+        return list(response.data or [])
+    except Exception as exc:
+        logger.warning("Failed to fetch active subscribers: %s", exc)
+        return []

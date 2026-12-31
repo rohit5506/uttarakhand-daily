@@ -22,6 +22,7 @@ import type {
 } from "@/lib/types";
 import { ArticleGrid, FeedSkeleton } from "./ArticleGrid";
 import { ArticleModal } from "./ArticleModal";
+import { SubscribeCard } from "./SubscribeCard";
 import { CategoryPills } from "./CategoryPills";
 import { DailyBriefCard } from "./DailyBriefCard";
 import { HeroCard } from "./HeroCard";
@@ -401,6 +402,8 @@ export function NewsFeed() {
               )}
           </div>
         )}
+
+        <SubscribeCard />
       </main>
 
       <footer className="mt-16 border-t border-stone-200/80 py-8 text-center text-xs text-stone-500 dark:border-zinc-800/80 dark:text-zinc-500">
