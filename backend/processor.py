@@ -43,7 +43,7 @@ from backend.config import (
     get_nvidia_primary_model,
 )
 from backend.sources.base import RawArticle
-from backend.sources.jobs_fetcher import RawJobUpdate
+from backend.sources.jobs_fetcher import RawJobUpdate, generate_job_slug
 
 logger = logging.getLogger(__name__)
 
@@ -146,6 +146,30 @@ class ProcessedJobItem(BaseModel):
         default=None,
         description="Application deadline in YYYY-MM-DD format if explicitly stated, else null.",
     )
+    application_start_date: str | None = Field(
+        default=None,
+        description="Application start date in YYYY-MM-DD format if explicitly stated, else null.",
+    )
+    exam_date: str | None = Field(
+        default=None,
+        description="Exam date in YYYY-MM-DD format if explicitly stated, else null.",
+    )
+    min_age: int | None = Field(
+        default=None,
+        description="Minimum age limit in years if explicitly stated, else null.",
+    )
+    max_age: int | None = Field(
+        default=None,
+        description="Maximum age limit in years if explicitly stated, else null.",
+    )
+    age_cutoff_date: str | None = Field(
+        default=None,
+        description="Age cutoff/as-on date in YYYY-MM-DD format if explicitly stated, else null.",
+    )
+    application_fee: str | None = Field(
+        default=None,
+        description="Short application fee text (e.g. 'Gen ₹300 / SC ₹150') if explicitly stated, else null.",
+    )
     summary: str = Field(
         description="1 to 2 concise, factual English sentences summarizing the recruitment or exam update."
     )
@@ -240,6 +264,12 @@ Given a JSON list of candidate recruitment and exam notices related to Uttarakha
    - `vacancies`: e.g. "186 Posts" if explicitly mentioned, otherwise null.
    - `qualification`: e.g. "12th Pass", "Graduate", "Diploma", "B.Tech" if mentioned, otherwise null.
    - `last_date`: YYYY-MM-DD if a deadline is explicitly stated, otherwise null.
+   - `application_start_date`: YYYY-MM-DD if explicitly stated, otherwise null (never guess).
+   - `exam_date`: YYYY-MM-DD if explicitly stated, otherwise null (never guess).
+   - `min_age`: integer years if explicitly stated, otherwise null (never guess).
+   - `max_age`: integer years if explicitly stated, otherwise null (never guess).
+   - `age_cutoff_date`: YYYY-MM-DD if explicitly stated, otherwise null (never guess).
+   - `application_fee`: short fee summary if explicitly stated, otherwise null.
    - `summary`: 1-2 crisp, factual English sentences without hype or clickbait.
 """
 
@@ -747,6 +777,16 @@ def _validate_iso_date(raw_date: str | None) -> str | None:
         return None
 
 
+def _validate_age(raw_age: int | None) -> int | None:
+    if raw_age is None:
+        return None
+    try:
+        age = int(raw_age)
+    except (TypeError, ValueError):
+        return None
+    return age if 14 <= age <= 80 else None
+
+
 def _keyword_fallback_jobs(batch: list[RawJobUpdate]) -> list[dict[str, Any]]:
     records: list[dict[str, Any]] = []
     for raw in batch:
@@ -777,12 +817,19 @@ def _keyword_fallback_jobs(batch: list[RawJobUpdate]) -> list[dict[str, Any]]:
         summary = snippet[:260] if snippet and snippet != raw.title else f"{raw.title} ({raw.source_name})."
         records.append(
             {
+                "slug": generate_job_slug(org, raw.title, raw.apply_url),
                 "title": raw.title.strip(),
                 "organization": org,
                 "update_type": utype,
                 "vacancies": None,
                 "qualification": None,
                 "last_date": None,
+                "application_start_date": None,
+                "exam_date": None,
+                "min_age": None,
+                "max_age": None,
+                "age_cutoff_date": None,
+                "application_fee": None,
                 "summary": summary,
                 "apply_url": raw.apply_url,
                 "published_at": raw.published_at.isoformat(),
@@ -855,6 +902,7 @@ def process_job_updates(
             org = item.organization if item.organization in JOB_ORGANIZATIONS else "Other"
             processed_records.append(
                 {
+                    "slug": generate_job_slug(org, item.title, raw.apply_url),
                     "title": item.title.strip(),
                     "organization": org,
                     "update_type": item.update_type,
@@ -863,6 +911,18 @@ def process_job_updates(
                         item.qualification.strip() if item.qualification else None
                     ),
                     "last_date": _validate_iso_date(item.last_date),
+                    "application_start_date": _validate_iso_date(
+                        item.application_start_date
+                    ),
+                    "exam_date": _validate_iso_date(item.exam_date),
+                    "min_age": _validate_age(item.min_age),
+                    "max_age": _validate_age(item.max_age),
+                    "age_cutoff_date": _validate_iso_date(item.age_cutoff_date),
+                    "application_fee": (
+                        item.application_fee.strip()[:120]
+                        if item.application_fee
+                        else None
+                    ),
                     "summary": item.summary.strip(),
                     "apply_url": raw.apply_url,
                     "published_at": raw.published_at.isoformat(),

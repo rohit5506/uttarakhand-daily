@@ -7,10 +7,13 @@ import {
   CalendarClock,
   FileText,
   GraduationCap,
+  Pin,
   Users,
 } from "lucide-react";
+import Link from "next/link";
 
 import { captureEvent } from "@/lib/analytics";
+import { getJobSlug } from "@/lib/jobs-utils";
 import {
   formatRelativeTime,
   safeExternalUrl,
@@ -82,6 +85,8 @@ export function JobCard({
   onToggleBookmark,
 }: JobCardProps) {
   const deadline = getDeadlineInfo(job.last_date);
+  const slug = getJobSlug(job);
+  const detailHref = slug ? `/jobs/${encodeURIComponent(slug)}` : null;
 
   return (
     <article
@@ -93,6 +98,12 @@ export function JobCard({
     >
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
+          {job.is_pinned && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+              <Pin className="h-3 w-3" />
+              Pinned
+            </span>
+          )}
           <span
             className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${UPDATE_TYPE_BADGE_STYLES[job.update_type]}`}
           >
@@ -138,7 +149,16 @@ export function JobCard({
       )}
 
       <h3 className="mb-2 font-serif text-lg font-bold leading-snug text-stone-900 dark:text-zinc-50">
-        {job.title}
+        {detailHref ? (
+          <Link
+            href={detailHref}
+            className="transition-colors hover:text-amber-700 dark:hover:text-amber-400"
+          >
+            {job.title}
+          </Link>
+        ) : (
+          job.title
+        )}
       </h3>
 
       <p className="mb-4 flex-1 text-sm leading-relaxed text-stone-600 dark:text-zinc-400">
@@ -199,21 +219,31 @@ export function JobCard({
               Mirror PDF (Fast)
             </a>
           )}
-          <a
-            href={safeExternalUrl(job.apply_url)}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() =>
-              captureEvent("job_apply_clicked", {
-                organization: job.organization,
-                update_type: job.update_type,
-              })
-            }
-            className="inline-flex items-center gap-1.5 rounded-full bg-emerald-800 px-3.5 py-1.5 text-xs font-semibold text-stone-50 transition-colors hover:bg-emerald-700 dark:bg-emerald-600 dark:text-zinc-50 dark:hover:bg-emerald-500"
-          >
-            View / Apply
-            <ArrowRight className="h-3.5 w-3.5" />
-          </a>
+          {detailHref ? (
+            <Link
+              href={detailHref}
+              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-3.5 py-1.5 text-xs font-semibold text-stone-50 transition-colors hover:bg-zinc-800 dark:bg-amber-500 dark:text-zinc-950 dark:hover:bg-amber-400"
+            >
+              View Details
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          ) : (
+            <a
+              href={safeExternalUrl(job.apply_url)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() =>
+                captureEvent("job_apply_clicked", {
+                  organization: job.organization,
+                  update_type: job.update_type,
+                })
+              }
+              className="inline-flex items-center gap-1.5 rounded-full bg-emerald-800 px-3.5 py-1.5 text-xs font-semibold text-stone-50 transition-colors hover:bg-emerald-700 dark:bg-emerald-600 dark:text-zinc-50 dark:hover:bg-emerald-500"
+            >
+              View / Apply
+              <ArrowRight className="h-3.5 w-3.5" />
+            </a>
+          )}
         </div>
       </div>
     </article>

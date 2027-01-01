@@ -87,17 +87,30 @@ export type JobFilter = "All" | JobUpdateType;
 
 export interface GovtJob {
   id: string;
+  slug?: string | null;
   title: string;
   organization: string;
   update_type: JobUpdateType;
   vacancies: string | null;
   qualification: string | null;
   last_date: string | null;
+  application_start_date?: string | null;
+  admit_card_date?: string | null;
+  exam_date?: string | null;
+  answer_key_date?: string | null;
+  result_date?: string | null;
+  min_age?: number | null;
+  max_age?: number | null;
+  age_cutoff_date?: string | null;
+  application_fee?: string | null;
   summary: string;
   apply_url: string;
   mirrored_pdf_url?: string | null;
+  is_hidden?: boolean;
+  is_pinned?: boolean;
   published_at: string;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface JobsApiResponse {

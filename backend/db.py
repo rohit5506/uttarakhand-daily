@@ -142,9 +142,10 @@ def upsert_jobs(records: list[dict[str, Any]]) -> int:
         return 0
 
     client = _create_supabase_client()
+    # Preserve existing rows' stable slugs, lifecycle dates, age fields, and /admin overrides
     response = (
         client.table("govt_jobs")
-        .upsert(records, on_conflict="apply_url")
+        .upsert(records, on_conflict="apply_url", ignore_duplicates=True)
         .execute()
     )
     count = len(response.data or [])
@@ -192,7 +193,7 @@ def get_recent_jobs_for_search(limit: int = 100) -> list[dict[str, Any]]:
         response = (
             client.table("govt_jobs")
             .select(
-                "id,title,summary,organization,update_type,vacancies,"
+                "id,slug,title,summary,organization,update_type,vacancies,"
                 "qualification,last_date,apply_url,mirrored_pdf_url,published_at,is_hidden"
             )
             .order("published_at", desc=True)

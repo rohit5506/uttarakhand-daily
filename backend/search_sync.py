@@ -45,6 +45,7 @@ def build_job_record(job: dict[str, Any]) -> dict[str, Any]:
     return {
         "objectID": f"job_{record_id}",
         "record_type": "job",
+        "slug": job.get("slug"),
         "title": _clip(job.get("title"), 260),
         "summary": _clip(job.get("summary"), _MAX_SUMMARY_LEN),
         "organization": job.get("organization"),

@@ -40,12 +40,22 @@ interface AdminArticleRow {
 
 interface AdminJobRow {
   id: string;
+  slug?: string | null;
   title: string;
   organization: string;
   update_type: JobUpdateType;
   vacancies?: string | null;
   qualification?: string | null;
   last_date?: string | null;
+  application_start_date?: string | null;
+  admit_card_date?: string | null;
+  exam_date?: string | null;
+  answer_key_date?: string | null;
+  result_date?: string | null;
+  min_age?: number | null;
+  max_age?: number | null;
+  age_cutoff_date?: string | null;
+  application_fee?: string | null;
   summary: string;
   published_at: string;
   is_hidden: boolean;
@@ -423,6 +433,31 @@ function QuickEditModal({
     isArticle ? "" : j.qualification || ""
   );
   const [lastDate, setLastDate] = useState(isArticle ? "" : j.last_date || "");
+  const [appStartDate, setAppStartDate] = useState(
+    isArticle ? "" : j.application_start_date || ""
+  );
+  const [admitCardDate, setAdmitCardDate] = useState(
+    isArticle ? "" : j.admit_card_date || ""
+  );
+  const [examDate, setExamDate] = useState(isArticle ? "" : j.exam_date || "");
+  const [answerKeyDate, setAnswerKeyDate] = useState(
+    isArticle ? "" : j.answer_key_date || ""
+  );
+  const [resultDate, setResultDate] = useState(
+    isArticle ? "" : j.result_date || ""
+  );
+  const [minAge, setMinAge] = useState(
+    isArticle || j.min_age == null ? "" : String(j.min_age)
+  );
+  const [maxAge, setMaxAge] = useState(
+    isArticle || j.max_age == null ? "" : String(j.max_age)
+  );
+  const [ageCutoffDate, setAgeCutoffDate] = useState(
+    isArticle ? "" : j.age_cutoff_date || ""
+  );
+  const [applicationFee, setApplicationFee] = useState(
+    isArticle ? "" : j.application_fee || ""
+  );
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -436,6 +471,12 @@ function QuickEditModal({
         district,
       });
     } else {
+      const parseAge = (raw: string): number | null => {
+        const trimmed = raw.trim();
+        if (!trimmed) return null;
+        const num = Number(trimmed);
+        return Number.isInteger(num) ? num : null;
+      };
       await onSave({
         title: headline,
         organization,
@@ -443,6 +484,15 @@ function QuickEditModal({
         vacancies: vacancies.trim() || null,
         qualification: qualification.trim() || null,
         last_date: lastDate.trim() || null,
+        application_start_date: appStartDate.trim() || null,
+        admit_card_date: admitCardDate.trim() || null,
+        exam_date: examDate.trim() || null,
+        answer_key_date: answerKeyDate.trim() || null,
+        result_date: resultDate.trim() || null,
+        min_age: parseAge(minAge),
+        max_age: parseAge(maxAge),
+        age_cutoff_date: ageCutoffDate.trim() || null,
+        application_fee: applicationFee.trim() || null,
         summary,
       });
     }
@@ -624,6 +674,129 @@ function QuickEditModal({
                     placeholder="YYYY-MM-DD"
                     value={lastDate}
                     onChange={(e) => setLastDate(e.target.value)}
+                    className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  />
+                </div>
+              </div>
+
+              <div className="border-t border-stone-200 pt-3 dark:border-zinc-800">
+                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-zinc-400">
+                  Lifecycle Dates (YYYY-MM-DD)
+                </p>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="mb-1 block font-semibold text-stone-700 dark:text-zinc-300">
+                      Apply Start
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="YYYY-MM-DD"
+                      value={appStartDate}
+                      onChange={(e) => setAppStartDate(e.target.value)}
+                      className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-stone-700 dark:text-zinc-300">
+                      Admit Card
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="YYYY-MM-DD"
+                      value={admitCardDate}
+                      onChange={(e) => setAdmitCardDate(e.target.value)}
+                      className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-stone-700 dark:text-zinc-300">
+                      Exam Date
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="YYYY-MM-DD"
+                      value={examDate}
+                      onChange={(e) => setExamDate(e.target.value)}
+                      className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-stone-700 dark:text-zinc-300">
+                      Answer Key
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="YYYY-MM-DD"
+                      value={answerKeyDate}
+                      onChange={(e) => setAnswerKeyDate(e.target.value)}
+                      className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-stone-700 dark:text-zinc-300">
+                      Result Date
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="YYYY-MM-DD"
+                      value={resultDate}
+                      onChange={(e) => setResultDate(e.target.value)}
+                      className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-stone-700 dark:text-zinc-300">
+                      Age Cutoff
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="YYYY-MM-DD"
+                      value={ageCutoffDate}
+                      onChange={(e) => setAgeCutoffDate(e.target.value)}
+                      className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="mb-1 block font-semibold text-stone-700 dark:text-zinc-300">
+                    Min Age
+                  </label>
+                  <input
+                    type="number"
+                    min={14}
+                    max={80}
+                    placeholder="18"
+                    value={minAge}
+                    onChange={(e) => setMinAge(e.target.value)}
+                    className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-stone-700 dark:text-zinc-300">
+                    Max Age
+                  </label>
+                  <input
+                    type="number"
+                    min={14}
+                    max={80}
+                    placeholder="42"
+                    value={maxAge}
+                    onChange={(e) => setMaxAge(e.target.value)}
+                    className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-stone-700 dark:text-zinc-300">
+                    Fee
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Rs. 300"
+                    value={applicationFee}
+                    onChange={(e) => setApplicationFee(e.target.value)}
                     className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                   />
                 </div>

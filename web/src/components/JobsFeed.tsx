@@ -4,12 +4,21 @@ import {
   AlertCircle,
   Bookmark,
   BriefcaseBusiness,
+  Calculator,
   CalendarDays,
+  ImageDown,
   LayoutGrid,
   RefreshCw,
 } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
+import {
+  getDeadlineCountdown,
+  getJobSlug,
+  readTrackerMap,
+  type TrackerMap,
+} from "@/lib/jobs-utils";
 import type { GovtJob, JobFilter, JobsApiResponse } from "@/lib/types";
 import { getDeadlineInfo, JobCard } from "./JobCard";
 import { JobFilterPills } from "./JobFilterPills";
@@ -37,6 +46,18 @@ const ORGANIZATION_OPTIONS = [
   "Other",
 ] as const;
 type OrganizationFilter = (typeof ORGANIZATION_OPTIONS)[number];
+
+const QUICK_CHIPS = [
+  { id: "all", label: "All" },
+  { id: "10_12", label: "10th / 12th" },
+  { id: "graduate", label: "Graduate" },
+  { id: "ukpsc", label: "UKPSC" },
+  { id: "uksssc", label: "UKSSSC" },
+  { id: "police_forest", label: "Police / Forest" },
+  { id: "closing_week", label: "Closing This Week" },
+  { id: "tracker", label: "My Tracker" },
+] as const;
+type QuickChipId = (typeof QUICK_CHIPS)[number]["id"];
 
 function matchesQualification(
   job: GovtJob,
@@ -104,6 +125,8 @@ export function JobsFeed({ banner }: { banner?: ReactNode } = {}) {
   const [organizationFilter, setOrganizationFilter] =
     useState<OrganizationFilter>("All");
   const [showExpired, setShowExpired] = useState(false);
+  const [quickChip, setQuickChip] = useState<QuickChipId>("all");
+  const [trackerMap, setTrackerMap] = useState<TrackerMap>({});
   const [viewMode, setViewMode] = useState<"cards" | "calendar">("cards");
   const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(new Set());
   const [searchInput, setSearchInput] = useState("");
@@ -125,6 +148,7 @@ export function JobsFeed({ banner }: { banner?: ReactNode } = {}) {
     } catch {
       // Ignore corrupt localStorage entries
     }
+    setTrackerMap(readTrackerMap());
   }, []);
 
   const toggleBookmark = useCallback((jobId: string) => {
@@ -201,9 +225,33 @@ export function JobsFeed({ banner }: { banner?: ReactNode } = {}) {
   const visibleJobs = useMemo(() => {
     return jobs.filter((job) => {
       if (savedOnly && !bookmarkedIds.has(job.id)) return false;
+      if (quickChip === "10_12" && !matchesQualification(job, "10th/12th")) {
+        return false;
+      }
+      if (quickChip === "graduate" && !matchesQualification(job, "Graduate")) {
+        return false;
+      }
+      if (quickChip === "ukpsc" && !matchesOrganization(job, "UKPSC")) {
+        return false;
+      }
+      if (quickChip === "uksssc" && !matchesOrganization(job, "UKSSSC")) {
+        return false;
+      }
+      if (quickChip === "police_forest") {
+        const hay = `${job.organization} ${job.title} ${job.summary}`.toLowerCase();
+        if (!/police|forest|van|constable|si\b|daroga/.test(hay)) return false;
+      }
+      if (quickChip === "closing_week") {
+        const cd = getDeadlineCountdown(job.last_date);
+        if (cd.status !== "closing_soon") return false;
+      }
+      if (quickChip === "tracker") {
+        const slug = getJobSlug(job);
+        if (!slug || !trackerMap[slug]) return false;
+      }
       if (!matchesQualification(job, qualificationFilter)) return false;
       if (!matchesOrganization(job, organizationFilter)) return false;
-      if (!showExpired) {
+      if (!showExpired && quickChip !== "tracker") {
         const info = getDeadlineInfo(job.last_date);
         if (info?.isExpired) return false;
       }
@@ -212,11 +260,15 @@ export function JobsFeed({ banner }: { banner?: ReactNode } = {}) {
   }, [
     jobs,
     savedOnly,
+    quickChip,
+    trackerMap,
     bookmarkedIds,
     qualificationFilter,
     organizationFilter,
     showExpired,
   ]);
+
+  const trackerCount = Object.keys(trackerMap).length;
 
   return (
     <div className="flex min-h-screen flex-col bg-stone-50 text-stone-900 dark:bg-zinc-950 dark:text-zinc-100">
@@ -274,6 +326,63 @@ export function JobsFeed({ banner }: { banner?: ReactNode } = {}) {
         </div>
 
         <OfficialPortalsBar />
+
+        {/* Candidate Tools Slim Banner */}
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200/80 bg-amber-50/70 px-4 py-3 dark:border-amber-900/60 dark:bg-amber-950/25">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-stone-800 dark:text-zinc-100">
+            <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-zinc-950">
+              Tools
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Calculator className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
+              Age Calculator
+            </span>
+            <span className="hidden text-stone-400 dark:text-zinc-600 sm:inline">•</span>
+            <span className="inline-flex items-center gap-1">
+              <ImageDown className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
+              Photo &amp; Signature Resizer
+            </span>
+          </div>
+          <Link
+            href="/jobs/tools"
+            className="text-xs font-semibold text-amber-800 hover:underline dark:text-amber-300"
+          >
+            Open Candidate Tools →
+          </Link>
+        </div>
+
+        {/* Quick Filter Chips */}
+        <div
+          role="group"
+          aria-label="Quick job filters"
+          className="mb-4 flex flex-wrap items-center gap-2"
+        >
+          {QUICK_CHIPS.map((chip) => {
+            const active = quickChip === chip.id;
+            const label =
+              chip.id === "tracker" && trackerCount > 0
+                ? `${chip.label} (${trackerCount})`
+                : chip.label;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => {
+                  setQuickChip(chip.id);
+                  if (chip.id === "tracker") setTrackerMap(readTrackerMap());
+                }}
+                aria-pressed={active}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                  active
+                    ? "border-zinc-900 bg-zinc-900 text-stone-50 dark:border-amber-500 dark:bg-amber-500 dark:text-zinc-950"
+                    : "border-stone-200 bg-white text-stone-700 hover:bg-stone-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
 
         {/* Update type pills + Saved Jobs tab */}
         <div className="mb-4 flex flex-col gap-3 border-b border-stone-200/80 pb-4 dark:border-zinc-800/80 lg:flex-row lg:items-center lg:justify-between">

@@ -12,8 +12,8 @@ import { ShikharSetuMark } from "./ShikharSetuLogo";
 import { ThemeToggle } from "./ThemeToggle";
 
 interface NavbarProps {
-  searchQuery: string;
-  onSearchChange: (value: string) => void;
+  searchQuery?: string;
+  onSearchChange?: (value: string) => void;
   searchPlaceholder?: string;
   lang?: Lang;
   onLangChange?: (lang: Lang) => void;
@@ -25,7 +25,7 @@ const NAV_ITEMS = [
 ] as const;
 
 export function Navbar({
-  searchQuery,
+  searchQuery = "",
   onSearchChange,
   searchPlaceholder = "Search headlines, districts...",
   lang,
@@ -201,7 +201,7 @@ export function Navbar({
               aria-label={searchPlaceholder}
               className="w-full cursor-pointer rounded-full border border-stone-200 bg-white py-2 pl-9 pr-14 text-sm text-stone-900 placeholder-stone-400 shadow-sm transition-colors hover:border-emerald-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder-zinc-500 dark:hover:border-emerald-600 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20"
             />
-            {searchQuery ? (
+            {searchQuery && onSearchChange ? (
               <button
                 type="button"
                 onClick={() => onSearchChange("")}

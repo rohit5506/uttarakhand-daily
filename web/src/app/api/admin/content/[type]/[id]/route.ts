@@ -40,6 +40,39 @@ const jobPatchSchema = z
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .nullable()
       .optional(),
+    application_start_date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable()
+      .optional(),
+    admit_card_date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable()
+      .optional(),
+    exam_date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable()
+      .optional(),
+    answer_key_date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable()
+      .optional(),
+    result_date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable()
+      .optional(),
+    min_age: z.number().int().min(14).max(80).nullable().optional(),
+    max_age: z.number().int().min(14).max(80).nullable().optional(),
+    age_cutoff_date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable()
+      .optional(),
+    application_fee: z.string().trim().max(250).nullable().optional(),
     summary: z.string().trim().min(1).max(1200).optional(),
   })
   .strict();
@@ -80,6 +113,7 @@ async function syncAlgoliaChange(
         ? {
             objectID,
             record_type: "job",
+            slug: row.slug ?? null,
             title: String(row.title || "").slice(0, 260),
             summary: String(row.summary || "").slice(0, 500),
             organization: row.organization ?? null,
@@ -178,6 +212,10 @@ export async function PATCH(
   await invalidatePublicFeedCaches();
   revalidatePath("/");
   revalidatePath("/jobs");
+  if (type === "jobs" && typeof data.slug === "string" && data.slug) {
+    revalidatePath(`/jobs/${data.slug}`);
+  }
+  revalidatePath("/sitemap.xml");
 
   return NextResponse.json({ ok: true, item: data });
 }

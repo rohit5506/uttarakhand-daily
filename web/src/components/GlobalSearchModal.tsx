@@ -8,6 +8,7 @@ import {
   Search,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Configure,
@@ -28,6 +29,7 @@ type SearchScope = "all" | "news" | "job";
 interface AlgoliaHitRecord {
   objectID: string;
   record_type?: "news" | "job";
+  slug?: string | null;
   headline?: string;
   headline_hi?: string | null;
   title?: string;
@@ -43,6 +45,7 @@ interface AlgoliaHitRecord {
 interface FallbackResult {
   id: string;
   record_type: "news" | "job";
+  slug?: string | null;
   title: string;
   summary: string;
   tag: string;
@@ -95,52 +98,70 @@ function AlgoliaHitList({ onClose }: { onClose: () => void }) {
         const tag = isJob
           ? hit.organization || hit.update_type || "Govt Job"
           : hit.district || hit.category || "Uttarakhand";
-        const href = safeExternalUrl(hit.url);
+        const internalJobHref =
+          isJob && hit.slug ? `/jobs/${encodeURIComponent(hit.slug)}` : null;
+        const href = internalJobHref || safeExternalUrl(hit.url);
+
+        const rowBody = (
+          <>
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ${
+                    isJob
+                      ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300"
+                      : "bg-sky-50 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300"
+                  }`}
+                >
+                  {isJob ? (
+                    <BriefcaseBusiness className="h-3 w-3" />
+                  ) : (
+                    <Newspaper className="h-3 w-3" />
+                  )}
+                  {isJob ? "Govt Job" : "News"}
+                </span>
+                <span className="font-medium text-stone-500 dark:text-zinc-400">
+                  {tag}
+                </span>
+              </div>
+              <div className="font-serif text-sm font-bold text-stone-900 group-hover:text-emerald-800 dark:text-zinc-100 dark:group-hover:text-emerald-400 [&_mark]:rounded [&_mark]:bg-emerald-200/70 [&_mark]:px-0.5 [&_mark]:text-inherit dark:[&_mark]:bg-emerald-700/50">
+                {isJob ? (
+                  <Highlight attribute="title" hit={hit} />
+                ) : (
+                  <Highlight attribute="headline" hit={hit} />
+                )}
+              </div>
+              {hit.summary && (
+                <p className="line-clamp-1 text-xs text-stone-500 dark:text-zinc-400 [&_mark]:bg-emerald-200/60 [&_mark]:text-inherit dark:[&_mark]:bg-emerald-700/40">
+                  <Highlight attribute="summary" hit={hit} />
+                </p>
+              )}
+            </div>
+            <ArrowUpRight className="mt-1 h-4 w-4 shrink-0 text-stone-400 group-hover:text-emerald-700 dark:text-zinc-500 dark:group-hover:text-emerald-400" />
+          </>
+        );
 
         return (
           <li key={hit.objectID}>
-            <a
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={onClose}
-              className="group flex items-start justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-stone-50 dark:hover:bg-zinc-800/60"
-            >
-              <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ${
-                      isJob
-                        ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300"
-                        : "bg-sky-50 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300"
-                    }`}
-                  >
-                    {isJob ? (
-                      <BriefcaseBusiness className="h-3 w-3" />
-                    ) : (
-                      <Newspaper className="h-3 w-3" />
-                    )}
-                    {isJob ? "Govt Job" : "News"}
-                  </span>
-                  <span className="font-medium text-stone-500 dark:text-zinc-400">
-                    {tag}
-                  </span>
-                </div>
-                <div className="font-serif text-sm font-bold text-stone-900 group-hover:text-emerald-800 dark:text-zinc-100 dark:group-hover:text-emerald-400 [&_mark]:rounded [&_mark]:bg-emerald-200/70 [&_mark]:px-0.5 [&_mark]:text-inherit dark:[&_mark]:bg-emerald-700/50">
-                  {isJob ? (
-                    <Highlight attribute="title" hit={hit} />
-                  ) : (
-                    <Highlight attribute="headline" hit={hit} />
-                  )}
-                </div>
-                {hit.summary && (
-                  <p className="line-clamp-1 text-xs text-stone-500 dark:text-zinc-400 [&_mark]:bg-emerald-200/60 [&_mark]:text-inherit dark:[&_mark]:bg-emerald-700/40">
-                    <Highlight attribute="summary" hit={hit} />
-                  </p>
-                )}
-              </div>
-              <ArrowUpRight className="mt-1 h-4 w-4 shrink-0 text-stone-400 group-hover:text-emerald-700 dark:text-zinc-500 dark:group-hover:text-emerald-400" />
-            </a>
+            {internalJobHref ? (
+              <Link
+                href={internalJobHref}
+                onClick={onClose}
+                className="group flex items-start justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-stone-50 dark:hover:bg-zinc-800/60"
+              >
+                {rowBody}
+              </Link>
+            ) : (
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={onClose}
+                className="group flex items-start justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-stone-50 dark:hover:bg-zinc-800/60"
+              >
+                {rowBody}
+              </a>
+            )}
           </li>
         );
       })}
@@ -195,6 +216,7 @@ function SupabaseFallbackSearch({
           combined.push({
             id: `job_${j.id}`,
             record_type: "job",
+            slug: j.slug ?? null,
             title: j.title,
             summary: j.summary,
             tag: j.organization,
@@ -249,44 +271,63 @@ function SupabaseFallbackSearch({
           <ul className="divide-y divide-stone-100 dark:divide-zinc-800">
             {results.map((item) => {
               const isJob = item.record_type === "job";
+              const internalJobHref =
+                isJob && item.slug
+                  ? `/jobs/${encodeURIComponent(item.slug)}`
+                  : null;
+              const rowBody = (
+                <>
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center gap-2 text-[11px]">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ${
+                          isJob
+                            ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300"
+                            : "bg-sky-50 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300"
+                        }`}
+                      >
+                        {isJob ? (
+                          <BriefcaseBusiness className="h-3 w-3" />
+                        ) : (
+                          <Newspaper className="h-3 w-3" />
+                        )}
+                        {isJob ? "Govt Job" : "News"}
+                      </span>
+                      <span className="font-medium text-stone-500 dark:text-zinc-400">
+                        {item.tag}
+                      </span>
+                    </div>
+                    <div className="font-serif text-sm font-bold text-stone-900 group-hover:text-emerald-800 dark:text-zinc-100 dark:group-hover:text-emerald-400">
+                      {item.title}
+                    </div>
+                    <p className="line-clamp-1 text-xs text-stone-500 dark:text-zinc-400">
+                      {item.summary}
+                    </p>
+                  </div>
+                  <ArrowUpRight className="mt-1 h-4 w-4 shrink-0 text-stone-400 group-hover:text-emerald-700 dark:text-zinc-500 dark:group-hover:text-emerald-400" />
+                </>
+              );
               return (
                 <li key={item.id}>
-                  <a
-                    href={safeExternalUrl(item.url)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={onClose}
-                    className="group flex items-start justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-stone-50 dark:hover:bg-zinc-800/60"
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex items-center gap-2 text-[11px]">
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ${
-                            isJob
-                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300"
-                              : "bg-sky-50 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300"
-                          }`}
-                        >
-                          {isJob ? (
-                            <BriefcaseBusiness className="h-3 w-3" />
-                          ) : (
-                            <Newspaper className="h-3 w-3" />
-                          )}
-                          {isJob ? "Govt Job" : "News"}
-                        </span>
-                        <span className="font-medium text-stone-500 dark:text-zinc-400">
-                          {item.tag}
-                        </span>
-                      </div>
-                      <div className="font-serif text-sm font-bold text-stone-900 group-hover:text-emerald-800 dark:text-zinc-100 dark:group-hover:text-emerald-400">
-                        {item.title}
-                      </div>
-                      <p className="line-clamp-1 text-xs text-stone-500 dark:text-zinc-400">
-                        {item.summary}
-                      </p>
-                    </div>
-                    <ArrowUpRight className="mt-1 h-4 w-4 shrink-0 text-stone-400 group-hover:text-emerald-700 dark:text-zinc-500 dark:group-hover:text-emerald-400" />
-                  </a>
+                  {internalJobHref ? (
+                    <Link
+                      href={internalJobHref}
+                      onClick={onClose}
+                      className="group flex items-start justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-stone-50 dark:hover:bg-zinc-800/60"
+                    >
+                      {rowBody}
+                    </Link>
+                  ) : (
+                    <a
+                      href={safeExternalUrl(item.url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={onClose}
+                      className="group flex items-start justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-stone-50 dark:hover:bg-zinc-800/60"
+                    >
+                      {rowBody}
+                    </a>
+                  )}
                 </li>
               );
             })}

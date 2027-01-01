@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -125,6 +126,15 @@ def _decode_google_news_url(url: str) -> str:
 def _is_valid_http_url(url: str) -> bool:
     parsed = urlparse(url)
     return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
+
+
+def generate_job_slug(organization: str, title: str, apply_url: str) -> str:
+    """Build a deterministic URL-safe ASCII slug with an 8-char hash suffix."""
+    raw = f"{organization or 'job'} {(title or 'update')[:60]}".lower()
+    cleaned = re.sub(r"[^a-z0-9]+", "-", raw).strip("-")
+    base = cleaned[:72].strip("-") or "uk-job"
+    suffix = hashlib.sha256(apply_url.encode("utf-8")).hexdigest()[:8]
+    return f"{base}-{suffix}"
 
 
 class JobsSource:

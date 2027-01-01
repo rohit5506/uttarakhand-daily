@@ -114,6 +114,16 @@ CREATE TABLE IF NOT EXISTS public.govt_jobs (
     last_date DATE,
     summary TEXT NOT NULL,
     apply_url TEXT NOT NULL UNIQUE,
+    slug TEXT NOT NULL UNIQUE,
+    application_start_date DATE,
+    admit_card_date DATE,
+    exam_date DATE,
+    answer_key_date DATE,
+    result_date DATE,
+    min_age INTEGER,
+    max_age INTEGER,
+    age_cutoff_date DATE,
+    application_fee TEXT,
     mirrored_pdf_url TEXT,
     is_hidden BOOLEAN NOT NULL DEFAULT false,
     is_pinned BOOLEAN NOT NULL DEFAULT false,
@@ -124,6 +134,26 @@ CREATE TABLE IF NOT EXISTS public.govt_jobs (
 
 -- Migration helper for existing databases
 ALTER TABLE public.govt_jobs
+    ADD COLUMN IF NOT EXISTS slug TEXT;
+ALTER TABLE public.govt_jobs
+    ADD COLUMN IF NOT EXISTS application_start_date DATE;
+ALTER TABLE public.govt_jobs
+    ADD COLUMN IF NOT EXISTS admit_card_date DATE;
+ALTER TABLE public.govt_jobs
+    ADD COLUMN IF NOT EXISTS exam_date DATE;
+ALTER TABLE public.govt_jobs
+    ADD COLUMN IF NOT EXISTS answer_key_date DATE;
+ALTER TABLE public.govt_jobs
+    ADD COLUMN IF NOT EXISTS result_date DATE;
+ALTER TABLE public.govt_jobs
+    ADD COLUMN IF NOT EXISTS min_age INTEGER;
+ALTER TABLE public.govt_jobs
+    ADD COLUMN IF NOT EXISTS max_age INTEGER;
+ALTER TABLE public.govt_jobs
+    ADD COLUMN IF NOT EXISTS age_cutoff_date DATE;
+ALTER TABLE public.govt_jobs
+    ADD COLUMN IF NOT EXISTS application_fee TEXT;
+ALTER TABLE public.govt_jobs
     ADD COLUMN IF NOT EXISTS mirrored_pdf_url TEXT;
 ALTER TABLE public.govt_jobs
     ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN NOT NULL DEFAULT false;
@@ -131,6 +161,27 @@ ALTER TABLE public.govt_jobs
     ADD COLUMN IF NOT EXISTS is_pinned BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE public.govt_jobs
     ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+
+UPDATE public.govt_jobs
+SET slug = COALESCE(
+    NULLIF(
+        trim(both '-' FROM regexp_replace(
+            lower(coalesce(organization, 'job') || '-' || left(coalesce(title, 'update'), 60)),
+            '[^a-z0-9]+',
+            '-',
+            'g'
+        )),
+        ''
+    ),
+    'uk-job'
+) || '-' || left(md5(id::text), 8)
+WHERE slug IS NULL OR slug = '';
+
+ALTER TABLE public.govt_jobs
+    ALTER COLUMN slug SET NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_govt_jobs_slug_unique
+    ON public.govt_jobs (slug);
 
 CREATE INDEX IF NOT EXISTS idx_govt_jobs_published_at_desc
     ON public.govt_jobs (published_at DESC);
