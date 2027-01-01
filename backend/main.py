@@ -33,7 +33,11 @@ from backend.db import (
     upsert_jobs,
 )
 from backend.email_notifier import format_email_dry_run_preview, send_email_digest
-from backend.notifier import format_daily_telegram_message, send_telegram_alert
+from backend.notifier import (
+    format_daily_telegram_message,
+    format_failure_telegram_message,
+    send_telegram_alert,
+)
 from backend.processor import (
     generate_daily_brief,
     process_articles,
@@ -312,6 +316,20 @@ def run_jobs_ingestion(
     }
 
 
+def _sentry_before_send(event: dict, hint: dict):
+    """Drop transient rescued Gemini/LLM 429/503/504 noise; keep real failures."""
+    exc_info = hint.get("exc_info") if isinstance(hint, dict) else None
+    if exc_info and len(exc_info) >= 2 and exc_info[1] is not None:
+        exc_msg = str(exc_info[1])
+        exc_name = type(exc_info[1]).__name__
+        if exc_name in ("ServerError", "ClientError") and any(
+            code in exc_msg
+            for code in ("503", "504", "429", "UNAVAILABLE", "DEADLINE_EXCEEDED", "RESOURCE_EXHAUSTED")
+        ):
+            return None
+    return event
+
+
 def _init_sentry() -> bool:
     """Initialize Sentry SDK if SENTRY_DSN is set (no PII collected)."""
     dsn = get_sentry_dsn()
@@ -326,6 +344,7 @@ def _init_sentry() -> bool:
             dsn=dsn,
             traces_sample_rate=0.2,
             data_collection={"user_info": False},
+            before_send=_sentry_before_send,
         )
         logger.info("Initialized Sentry error & cron monitoring.")
         return True
@@ -543,6 +562,8 @@ def main(argv: list[str] | None = None) -> int:
         else:
             insert_pipeline_run(run_record)
             prune_old_pipeline_runs(90)
+            if run_status == "failed":
+                send_telegram_alert(format_failure_telegram_message(run_record))
 
         if llm_stats:
             summary_parts = ", ".join(f"{k}={v}" for k, v in llm_stats.items())

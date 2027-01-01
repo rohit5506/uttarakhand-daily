@@ -171,7 +171,7 @@ HALDWANI_LOCAL_AREAS: tuple[str, ...] = (
     "Rudrapur",
 )
 
-GEMINI_MODEL = "gemini-3.5-flash"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 GEMINI_BATCH_SIZE = 7
 LLM_BATCH_PAUSE_SECONDS = 4.5
 MAX_GEMINI_CALLS_PER_RUN = 6
@@ -253,11 +253,11 @@ def get_sentry_dsn() -> str:
 
 
 def get_gemini_primary_model() -> str:
-    return (os.getenv("GEMINI_PRIMARY_MODEL") or "gemini-3.5-flash").strip()
+    return (os.getenv("GEMINI_PRIMARY_MODEL") or "gemini-3.5-flash-lite").strip()
 
 
 def get_gemini_backup_model() -> str:
-    return (os.getenv("GEMINI_BACKUP_MODEL") or "gemini-3.5-flash-lite").strip()
+    return (os.getenv("GEMINI_BACKUP_MODEL") or "gemini-3.8-flash").strip()
 
 
 def get_nvidia_api_key() -> str:

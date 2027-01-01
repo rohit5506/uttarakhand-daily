@@ -108,6 +108,27 @@ def format_daily_telegram_message(
     return message
 
 
+def format_failure_telegram_message(run_record: dict[str, Any]) -> str:
+    """Format a compact $0 critical alert when `pipeline_runs` logs status='failed'."""
+    trigger = _escape(run_record.get("trigger_source") or "manual")
+    duration = run_record.get("duration_seconds")
+    dur_str = f"{duration}s" if duration is not None else "n/a"
+    err = _escape(run_record.get("error_summary") or "Pipeline failed with no records upserted.")
+    failed_sources = run_record.get("failed_sources") or []
+    sources_str = _escape(", ".join(str(s) for s in failed_sources)) if failed_sources else "None"
+
+    lines = [
+        "🚨 <b>Uttarakhand Daily — Pipeline FAILED</b>",
+        f"• <b>Trigger:</b> {trigger} ({dur_str})",
+        f"• <b>Failed Sources:</b> {sources_str}",
+        f"• <b>Error:</b> {err}",
+    ]
+    site = get_site_url()
+    if site:
+        lines.append(f'• <a href="{_escape(site)}/admin/status">Open Admin Status →</a>')
+    return "\n".join(lines)
+
+
 def send_telegram_alert(message: str) -> bool:
     """Send an HTML message via the Telegram Bot API.
 
