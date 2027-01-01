@@ -288,6 +288,8 @@ CREATE TABLE IF NOT EXISTS public.pipeline_runs (
     algolia_records_synced INTEGER NOT NULL DEFAULT 0,
     telegram_sent BOOLEAN NOT NULL DEFAULT false,
     emails_sent INTEGER NOT NULL DEFAULT 0,
+    push_sent INTEGER NOT NULL DEFAULT 0,
+    push_cleaned INTEGER NOT NULL DEFAULT 0,
     llm_usage JSONB NOT NULL DEFAULT '{}'::jsonb,
     failed_sources JSONB NOT NULL DEFAULT '[]'::jsonb,
     error_summary TEXT
@@ -295,6 +297,10 @@ CREATE TABLE IF NOT EXISTS public.pipeline_runs (
 
 ALTER TABLE public.pipeline_runs
     ADD COLUMN IF NOT EXISTS emails_sent INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE public.pipeline_runs
+    ADD COLUMN IF NOT EXISTS push_sent INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE public.pipeline_runs
+    ADD COLUMN IF NOT EXISTS push_cleaned INTEGER NOT NULL DEFAULT 0;
 
 CREATE INDEX IF NOT EXISTS idx_pipeline_runs_started_at_desc
     ON public.pipeline_runs (started_at DESC);
@@ -315,6 +321,28 @@ CREATE TABLE IF NOT EXISTS public.subscribers (
 
 ALTER TABLE public.subscribers ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.subscribers FROM anon, authenticated;
+
+-- PWA Web Push Subscriptions (Admin / Service Role ONLY — treat endpoints as private data)
+CREATE TABLE IF NOT EXISTS public.push_subscriptions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    endpoint TEXT NOT NULL UNIQUE,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    wants_new_jobs BOOLEAN NOT NULL DEFAULT true,
+    wants_closing_soon BOOLEAN NOT NULL DEFAULT true,
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    expiration_time BIGINT,
+    last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_success_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_push_subscriptions_active
+    ON public.push_subscriptions (is_active)
+    WHERE is_active = true;
+
+ALTER TABLE public.push_subscriptions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.push_subscriptions FROM anon, authenticated;
 
 -- Site Settings (Breaking Banner & public feature flags; writes restricted to service_role)
 CREATE TABLE IF NOT EXISTS public.site_settings (
