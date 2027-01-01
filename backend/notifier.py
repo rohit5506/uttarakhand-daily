@@ -50,7 +50,7 @@ def format_daily_telegram_message(
     site_url: str | None = None,
 ) -> str:
     """Build a compact, scannable HTML-formatted Telegram digest message."""
-    lines: list[str] = [f"<b>🏔️ Uttarakhand Daily — {_format_ist_today()}</b>"]
+    lines: list[str] = [f"<b>🏔️ ShikharSetu (शिखरसेतु) — {_format_ist_today()}</b>"]
 
     # 1. Today in 60 Seconds bullets
     bullets = list((daily_brief or {}).get("bullets_en") or [])[:5]
@@ -100,7 +100,7 @@ def format_daily_telegram_message(
     if resolved_site_url:
         safe_url = _escape(resolved_site_url)
         lines.append("")
-        lines.append(f'Read more on <a href="{safe_url}">Uttarakhand Daily →</a>')
+        lines.append(f'Read more on <a href="{safe_url}">ShikharSetu →</a>')
 
     message = "\n".join(lines)
     if len(message) > _TELEGRAM_MAX_LEN:
@@ -118,7 +118,7 @@ def format_failure_telegram_message(run_record: dict[str, Any]) -> str:
     sources_str = _escape(", ".join(str(s) for s in failed_sources)) if failed_sources else "None"
 
     lines = [
-        "🚨 <b>Uttarakhand Daily — Pipeline FAILED</b>",
+        "🚨 <b>ShikharSetu — Pipeline FAILED</b>",
         f"• <b>Trigger:</b> {trigger} ({dur_str})",
         f"• <b>Failed Sources:</b> {sources_str}",
         f"• <b>Error:</b> {err}",

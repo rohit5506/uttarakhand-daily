@@ -1,10 +1,11 @@
 "use client";
 
-import { Eye, EyeOff, Lock, Shield } from "lucide-react";
+import { Eye, EyeOff, Lock } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { ShikharSetuMark } from "./ShikharSetuLogo";
 import { ThemeToggle } from "./ThemeToggle";
 
 interface AdminLoginFormProps {
@@ -64,15 +65,13 @@ export function AdminLoginForm({ nextPath }: AdminLoginFormProps) {
 
       <div className="w-full max-w-sm rounded-2xl border border-stone-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
         <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-800 text-stone-50 dark:bg-emerald-600 dark:text-zinc-950">
-            <Shield className="h-5 w-5" />
-          </div>
+          <ShikharSetuMark size={40} />
           <div>
             <h1 className="font-serif text-xl font-bold text-stone-900 dark:text-zinc-100">
               Admin Sign In
             </h1>
             <p className="text-xs text-stone-500 dark:text-zinc-400">
-              Uttarakhand Daily Operations
+              ShikharSetu Operations
             </p>
           </div>
         </div>

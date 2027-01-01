@@ -119,7 +119,7 @@ export function ArticleModal({
               <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-emerald-900/10 via-stone-200 to-stone-300 text-stone-500 dark:from-emerald-950/60 dark:via-zinc-800 dark:to-zinc-900 dark:text-zinc-500">
                 <Mountain className="h-12 w-12 opacity-60" />
                 <span className="text-xs font-medium uppercase tracking-widest">
-                  Uttarakhand Daily
+                  ShikharSetu · शिखरसेतु
                 </span>
               </div>
             )}

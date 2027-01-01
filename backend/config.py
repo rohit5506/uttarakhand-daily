@@ -297,7 +297,7 @@ def get_resend_api_key() -> str:
 
 
 def get_resend_from_email() -> str:
-    return (os.getenv("RESEND_FROM_EMAIL") or "onboarding@resend.dev").strip()
+    return (os.getenv("RESEND_FROM_EMAIL") or "ShikharSetu <onboarding@resend.dev>").strip()
 
 
 def get_smtp_host() -> str:
@@ -322,4 +322,4 @@ def get_smtp_password() -> str:
 
 
 def get_smtp_from_name() -> str:
-    return (os.getenv("SMTP_FROM_NAME") or "Uttarakhand Daily").strip()
+    return (os.getenv("SMTP_FROM_NAME") or "ShikharSetu").strip()

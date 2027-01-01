@@ -16,7 +16,7 @@ import { getAdminHealthSummary, type AdminHealthSummary } from "@/lib/admin-heal
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Pipeline Status | Uttarakhand Daily Admin",
+  title: "Pipeline Status — Admin",
   robots: {
     index: false,
     follow: false,

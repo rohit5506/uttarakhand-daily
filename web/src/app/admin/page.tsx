@@ -8,7 +8,7 @@ import { getAdminHealthSummary } from "@/lib/admin-health";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Admin Overview | Uttarakhand Daily",
+  title: "Admin Overview",
   robots: {
     index: false,
     follow: false,
@@ -47,7 +47,7 @@ export default async function AdminOverviewPage() {
             Operations Overview
           </h1>
           <p className="mt-1 text-sm text-stone-600 dark:text-zinc-400">
-            Private portal for Uttarakhand Daily pipeline health and owner tools.
+            Private portal for ShikharSetu pipeline health and owner tools.
           </p>
         </div>
         {summary.previewMode && (

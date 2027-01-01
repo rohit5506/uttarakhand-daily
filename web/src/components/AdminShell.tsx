@@ -1,10 +1,11 @@
 "use client";
 
-import { Activity, ArrowLeft, LayoutDashboard, LogOut, ShieldCheck } from "lucide-react";
+import { Activity, ArrowLeft, LayoutDashboard, LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { ShikharSetuMark } from "./ShikharSetuLogo";
 import { ThemeToggle } from "./ThemeToggle";
 
 interface AdminShellProps {
@@ -37,12 +38,10 @@ export function AdminShell({ username, children }: AdminShellProps) {
       <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-800 text-stone-50 dark:bg-emerald-600 dark:text-zinc-950">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
+            <ShikharSetuMark size={36} />
             <div>
               <p className="font-serif text-base font-bold leading-tight text-stone-900 dark:text-zinc-100">
-                Uttarakhand Daily Admin
+                ShikharSetu Admin
               </p>
               <p className="text-xs text-stone-500 dark:text-zinc-400">
                 Signed in as {username}

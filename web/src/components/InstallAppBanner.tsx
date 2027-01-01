@@ -71,22 +71,22 @@ export function InstallAppBanner() {
   return (
     <div
       role="region"
-      aria-label="Install Uttarakhand Daily app"
-      className="fixed bottom-4 left-4 right-4 z-40 mx-auto max-w-md rounded-2xl border border-emerald-200 bg-white/95 p-3.5 shadow-lg backdrop-blur-md dark:border-emerald-900/70 dark:bg-zinc-900/95 sm:left-auto sm:right-6"
+      aria-label="Install ShikharSetu app"
+      className="fixed bottom-4 left-4 right-4 z-40 mx-auto max-w-md rounded-2xl border border-amber-200 bg-white/95 p-3.5 shadow-lg backdrop-blur-md dark:border-amber-900/60 dark:bg-zinc-900/95 sm:left-auto sm:right-6"
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <img
             src="/icons/icon-192.png"
-            alt="UK Daily"
-            className="h-10 w-10 shrink-0 rounded-xl shadow-sm"
+            alt="ShikharSetu"
+            className="h-10 w-10 shrink-0 rounded-full shadow-sm"
           />
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-stone-900 dark:text-zinc-100">
-              Install UK Daily
+              Install ShikharSetu
             </p>
             <p className="truncate text-xs text-stone-500 dark:text-zinc-400">
-              Quick access to news &amp; govt jobs
+              Quick access to news &amp; job alerts
             </p>
           </div>
         </div>

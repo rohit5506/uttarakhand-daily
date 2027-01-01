@@ -5,7 +5,7 @@ import { AdminLoginForm } from "@/components/AdminLoginForm";
 import { requireAdminSession } from "@/lib/admin-auth";
 
 export const metadata: Metadata = {
-  title: "Admin Sign In | Uttarakhand Daily",
+  title: "Admin Sign In",
   robots: {
     index: false,
     follow: false,

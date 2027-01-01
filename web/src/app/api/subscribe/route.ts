@@ -171,7 +171,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ok: true,
-      message: "Subscribed! You are all set for Uttarakhand Daily updates.",
+      message: "Subscribed! You are all set for ShikharSetu updates.",
     });
   } catch {
     return NextResponse.json(

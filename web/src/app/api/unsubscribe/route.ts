@@ -10,7 +10,7 @@ function renderHtmlPage(title: string, heading: string, message: string, ok: boo
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex,nofollow" />
-    <title>${title} — Uttarakhand Daily</title>
+    <title>${title} — ShikharSetu</title>
     <style>
       body { font-family: system-ui, -apple-system, sans-serif; margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #fafaf9; color: #1c1917; padding: 24px; }
       @media (prefers-color-scheme: dark) {
@@ -31,7 +31,7 @@ function renderHtmlPage(title: string, heading: string, message: string, ok: boo
       <div class="badge">${ok ? "Unsubscribed" : "Invalid Link"}</div>
       <h1>${heading}</h1>
       <p class="muted">${message}</p>
-      <a href="/">Back to Uttarakhand Daily</a>
+      <a href="/">Back to ShikharSetu</a>
     </div>
   </body>
 </html>`;
@@ -93,7 +93,7 @@ export async function GET(request: NextRequest) {
     return renderHtmlPage(
       "Unsubscribed",
       "You have been unsubscribed",
-      "You will no longer receive Uttarakhand Daily email digests or govt job alerts.",
+      "You will no longer receive ShikharSetu email digests or job alerts.",
       true
     );
   } catch {

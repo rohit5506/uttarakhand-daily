@@ -1,6 +1,6 @@
 "use client";
 
-import { Mountain, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { captureEvent } from "@/lib/analytics";
 import type { Lang } from "@/lib/types";
 import { GlobalSearchModal } from "./GlobalSearchModal";
+import { ShikharSetuMark } from "./ShikharSetuLogo";
 import { ThemeToggle } from "./ThemeToggle";
 
 interface NavbarProps {
@@ -72,15 +73,20 @@ export function Navbar({
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-5">
             <Link href="/" className="flex items-center gap-3 focus:outline-none">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-800 text-stone-50 shadow-sm dark:bg-emerald-700 dark:text-zinc-50">
-                <Mountain className="h-5 w-5" />
-              </span>
+              <ShikharSetuMark size={40} />
               <div>
-                <h1 className="font-serif text-xl font-bold leading-tight tracking-tight text-stone-900 dark:text-zinc-50 sm:text-2xl">
-                  Uttarakhand Daily
+                <h1 className="font-serif text-xl font-bold leading-tight tracking-tight sm:text-2xl">
+                  {lang === "hi" ? (
+                    <span className="text-zinc-900 dark:text-zinc-50">शिखरसेतु</span>
+                  ) : (
+                    <>
+                      <span className="text-zinc-900 dark:text-zinc-50">Shikhar</span>
+                      <span className="text-amber-600 dark:text-amber-400">Setu</span>
+                    </>
+                  )}
                 </h1>
                 <p className="text-xs font-medium text-stone-500 dark:text-zinc-400">
-                  {formattedDate || "Curated News from Devbhoomi"}
+                  {formattedDate || "Independent Uttarakhand Portal"}
                 </p>
               </div>
             </Link>

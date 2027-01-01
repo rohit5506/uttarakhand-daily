@@ -58,7 +58,7 @@ export function SubscribeCard() {
         wants_govt_jobs: wantsGovtJobs,
       });
       setSuccessMsg(
-        data.message || "Subscribed! You are all set for Uttarakhand Daily updates."
+        data.message || "Subscribed! You are all set for ShikharSetu updates."
       );
       setEmail("");
     } catch {
@@ -82,7 +82,7 @@ export function SubscribeCard() {
             Free Morning Digest
           </div>
           <h2 className="mt-3 font-serif text-xl font-bold text-stone-900 dark:text-zinc-100 sm:text-2xl">
-            Get Uttarakhand&apos;s 60-Second Brief &amp; Govt Job Alerts
+            Get ShikharSetu&apos;s 60-Second Brief &amp; Job Alerts
           </h2>
           <p className="mt-1.5 text-sm text-stone-600 dark:text-zinc-400">
             Zero spam. One crisp daily morning email covering top district news

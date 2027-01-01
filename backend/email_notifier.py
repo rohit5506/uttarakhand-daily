@@ -49,7 +49,7 @@ def _safe_http_url(url: Any) -> str | None:
 
 def build_digest_subject() -> str:
     today_str = datetime.now(_IST).strftime("%d %b %Y")
-    return f"Uttarakhand Daily — {today_str}: 60-Second Brief & Govt Jobs"
+    return f"ShikharSetu — {today_str}: 60-Second Brief & Job Alerts"
 
 
 def build_unsubscribe_url(unsubscribe_token: str, site_url: str) -> str:
@@ -83,7 +83,7 @@ def build_subscriber_email_bodies(
     portal_url = site_url or "https://uttarakhand-daily.vercel.app"
 
     # Plain-text version
-    text_lines: list[str] = [f"Uttarakhand Daily — {today_str}", ""]
+    text_lines: list[str] = [f"ShikharSetu (शिखरसेतु) — {today_str}", ""]
     if include_brief:
         text_lines.append("TODAY IN 60 SECONDS")
         for b in bullets:
@@ -173,7 +173,7 @@ def build_subscriber_email_bodies(
   <body style="margin:0;padding:16px;background:#f5f5f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1c1917;">
     <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e7e5e4;border-radius:14px;overflow:hidden;">
       <div style="padding:18px 22px;background:#065f46;color:#fafaf9;">
-        <div style="font-size:18px;font-weight:700;">Uttarakhand Daily</div>
+        <div style="font-size:18px;font-weight:700;">ShikharSetu · शिखरसेतु</div>
         <div style="font-size:12px;opacity:0.9;margin-top:2px;">{escape(today_str)} &middot; Morning Digest</div>
       </div>
       <div style="padding:20px 22px;">
@@ -183,7 +183,7 @@ def build_subscriber_email_bodies(
         </div>
       </div>
       <div style="padding:14px 22px;background:#fafaf9;border-top:1px solid #e7e5e4;font-size:11px;color:#78716c;text-align:center;">
-        You received this because you subscribed on Uttarakhand Daily.<br />
+        You received this because you subscribed on ShikharSetu.<br />
         <a href="{escape(unsub_url)}" style="color:#57534e;text-decoration:underline;">Unsubscribe in 1 click</a>
       </div>
     </div>

@@ -4,7 +4,7 @@ import { AdminShell } from "@/components/AdminShell";
 import { requireAdminSession } from "@/lib/admin-auth";
 
 export const metadata: Metadata = {
-  title: "Admin | Uttarakhand Daily",
+  title: "Admin",
   robots: {
     index: false,
     follow: false,

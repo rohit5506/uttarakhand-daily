@@ -416,8 +416,8 @@ export function JobsFeed() {
 
       <footer className="mt-16 border-t border-stone-200/80 py-8 text-center text-xs text-stone-500 dark:border-zinc-800/80 dark:text-zinc-500">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          Uttarakhand Daily · Govt Jobs &amp; Exams tracker. Always verify final
-          dates and eligibility on official commission websites.
+          ShikharSetu (शिखरसेतु) · Independent Uttarakhand job alerts &amp; exam
+          tracker. Always verify final dates and eligibility on official portals.
         </div>
       </footer>
     </div>

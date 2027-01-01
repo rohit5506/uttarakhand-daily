@@ -2,14 +2,14 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Uttarakhand Daily",
-    short_name: "UK Daily",
+    name: "ShikharSetu — Uttarakhand News, Jobs, Travel & Education",
+    short_name: "ShikharSetu",
     description:
-      "Daily Uttarakhand News, Haldwani Local Updates & Govt Jobs",
+      "Independent Uttarakhand portal for regional news, government job alerts, travel guides, and education resources.",
     start_url: "/",
     display: "standalone",
-    background_color: "#fafaf9",
-    theme_color: "#065f46",
+    background_color: "#F8FAFC",
+    theme_color: "#18181B",
     icons: [
       {
         src: "/icons/icon-192.png",
@@ -20,6 +20,12 @@ export default function manifest(): MetadataRoute.Manifest {
         src: "/icons/icon-512.png",
         sizes: "512x512",
         type: "image/png",
+      },
+      {
+        src: "/icons/icon-maskable-512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "maskable",
       },
     ],
   };

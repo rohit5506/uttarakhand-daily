@@ -357,7 +357,7 @@ export function NewsFeed() {
             </h2>
             <p className="max-w-md text-sm text-stone-600 dark:text-zinc-400">
               {debouncedQuery
-                ? `No Uttarakhand Daily articles matched "${debouncedQuery}". Try another keyword or category.`
+                ? `No ShikharSetu articles matched "${debouncedQuery}". Try another keyword or category.`
                 : "No articles are available in this category yet. Check back after the next ingestion run."}
             </p>
           </div>
@@ -408,8 +408,8 @@ export function NewsFeed() {
 
       <footer className="mt-16 border-t border-stone-200/80 py-8 text-center text-xs text-stone-500 dark:border-zinc-800/80 dark:text-zinc-500">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          Uttarakhand Daily · Curated English &amp; Hindi news across all 13
-          districts.
+          ShikharSetu (शिखरसेतु) · Independent Uttarakhand portal for news,
+          job alerts, travel &amp; education across all 13 districts.
         </div>
       </footer>
 
