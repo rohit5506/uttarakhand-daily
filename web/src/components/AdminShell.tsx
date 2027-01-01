@@ -1,6 +1,13 @@
 "use client";
 
-import { Activity, ArrowLeft, LayoutDashboard, LogOut } from "lucide-react";
+import {
+  Activity,
+  ArrowLeft,
+  FileEdit,
+  LayoutDashboard,
+  LogOut,
+  Megaphone,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -16,6 +23,8 @@ interface AdminShellProps {
 const ADMIN_NAV = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
   { href: "/admin/status", label: "Pipeline Status", icon: Activity },
+  { href: "/admin/banner", label: "Breaking Banner", icon: Megaphone },
+  { href: "/admin/content", label: "Content", icon: FileEdit },
 ];
 
 export function AdminShell({ username, children }: AdminShellProps) {

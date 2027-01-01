@@ -381,11 +381,18 @@ def main(argv: list[str] | None = None) -> int:
         help="Run only news ingestion, only govt jobs ingestion, or both (default: all).",
     )
     parser.add_argument(
+        "--jobs-only",
+        action="store_true",
+        help="Shortcut for `--only jobs`.",
+    )
+    parser.add_argument(
         "--simulate-gemini-fail",
         action="store_true",
         help="Force Gemini calls to fail so NVIDIA NIM / Groq / keyword failover can be tested locally.",
     )
     args = parser.parse_args(argv)
+    if args.jobs_only:
+        args.only = "jobs"
 
     started_at = datetime.now(timezone.utc)
     trigger_source = (

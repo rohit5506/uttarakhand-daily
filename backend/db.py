@@ -173,7 +173,7 @@ def get_recent_articles_for_search(limit: int = 100) -> list[dict[str, Any]]:
             client.table("articles")
             .select(
                 "id,headline,headline_hi,summary,category,district,"
-                "source_name,original_url,image_url,published_at"
+                "source_name,original_url,image_url,published_at,is_hidden"
             )
             .order("published_at", desc=True)
             .limit(limit)
@@ -193,7 +193,7 @@ def get_recent_jobs_for_search(limit: int = 100) -> list[dict[str, Any]]:
             client.table("govt_jobs")
             .select(
                 "id,title,summary,organization,update_type,vacancies,"
-                "qualification,last_date,apply_url,mirrored_pdf_url,published_at"
+                "qualification,last_date,apply_url,mirrored_pdf_url,published_at,is_hidden"
             )
             .order("published_at", desc=True)
             .limit(limit)

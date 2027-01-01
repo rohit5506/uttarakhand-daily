@@ -13,3 +13,7 @@ __pycache__/
 node_modules/
 .next/
 out/
+
+# Encrypted/plaintext database backups
+*.dump
+*.gpg

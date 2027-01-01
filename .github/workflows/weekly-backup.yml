@@ -1,0 +1,134 @@
+name: Weekly Encrypted DB Backup
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-backup
+  cancel-in-progress: false
+
+on:
+  schedule:
+    # Runs every Sunday at 02:30 UTC (08:00 AM IST)
+    - cron: '30 2 * * 0'
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Validate required backup secrets
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::Missing SUPABASE_DB_URL secret. Add your Supabase Postgres connection string (Session Pooler / Direct) in GitHub Secrets."
+            exit 1
+          fi
+          if [ -z "$BACKUP_ENCRYPTION_PASSPHRASE" ]; then
+            echo "::error::Missing BACKUP_ENCRYPTION_PASSPHRASE secret. Add a strong passphrase in GitHub Secrets."
+            exit 1
+          fi
+
+      - name: Install PostgreSQL 17 client (PGDG) and GnuPG
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq curl ca-certificates gnupg lsb-release
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17 || sudo apt-get install -y -qq postgresql-client
+          pg_dump --version
+
+      - name: Dump public schema and encrypt with GPG AES-256
+        id: dump
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+
+          # Parse SUPABASE_DB_URL into PG* env vars so no secret appears in pg_dump argv/ps output
+          eval "$(python3 - <<'PY'
+          import os, shlex, urllib.parse
+          u = urllib.parse.urlparse(os.environ["SUPABASE_DB_URL"])
+          pairs = {
+              "PGHOST": u.hostname or "",
+              "PGPORT": str(u.port or 5432),
+              "PGDATABASE": (u.path or "/postgres").lstrip("/") or "postgres",
+              "PGUSER": urllib.parse.unquote(u.username or "postgres"),
+              "PGPASSWORD": urllib.parse.unquote(u.password or ""),
+              "PGSSLMODE": "require",
+          }
+          for k, v in pairs.items():
+              print(f"export {k}={shlex.quote(v)}")
+          PY
+          )"
+
+          pg_dump --schema=public --format=custom --no-owner --no-acl -f backup.dump
+
+          if [ ! -s backup.dump ]; then
+            echo "::error::pg_dump produced an empty backup.dump file."
+            exit 1
+          fi
+
+          BYTES=$(wc -c < backup.dump)
+          if [ "$BYTES" -ge 1048576 ]; then
+            SIZE_LABEL="$(awk "BEGIN {printf \"%.2f MB\", $BYTES/1048576}")"
+          else
+            SIZE_LABEL="$(awk "BEGIN {printf \"%.1f KB\", $BYTES/1024}")"
+          fi
+          echo "size_label=${SIZE_LABEL}" >> "$GITHUB_OUTPUT"
+
+          ENC_FILE="shikharsetu-db-$(date -u +%Y%m%d-%H%M%S).dump.gpg"
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
+            --symmetric --cipher-algo AES256 -o "$ENC_FILE" backup.dump \
+            3<<<"$BACKUP_ENCRYPTION_PASSPHRASE"
+
+          echo "enc_file=${ENC_FILE}" >> "$GITHUB_OUTPUT"
+
+      - name: Always delete plaintext backup.dump
+        if: always()
+        run: |
+          shred -u backup.dump 2>/dev/null || rm -f backup.dump
+
+      # SECURITY NOTE:
+      # Keep backups encrypted (.dump.gpg) at all times if this repository is public.
+      # Anyone with GitHub repo read access can download workflow artifacts—never upload
+      # unencrypted dumps as artifacts or to a public Cloudflare R2 (*.r2.dev) bucket.
+      - name: Upload encrypted backup artifact (30-day retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.dump.outputs.enc_file }}
+          path: ${{ steps.dump.outputs.enc_file }}
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Send Telegram backup status ping (optional)
+        if: always()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          JOB_STATUS: ${{ job.status }}
+          SIZE_LABEL: ${{ steps.dump.outputs.size_label }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "Telegram secrets not configured; skipping backup status ping."
+            exit 0
+          fi
+
+          if [ "$JOB_STATUS" = "success" ]; then
+            MSG="✅ Weekly ShikharSetu DB backup succeeded (${SIZE_LABEL})"
+          else
+            MSG="🚨 Weekly ShikharSetu DB backup FAILED"
+          fi
+
+          curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            -d "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=${MSG}" > /dev/null || true

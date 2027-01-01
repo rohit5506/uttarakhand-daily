@@ -21,8 +21,11 @@ CREATE TABLE IF NOT EXISTS public.articles (
         importance_tier IN ('developing', 'major', 'routine')
     ),
     is_local_haldwani BOOLEAN NOT NULL DEFAULT false,
+    is_hidden BOOLEAN NOT NULL DEFAULT false,
+    is_featured BOOLEAN NOT NULL DEFAULT false,
     expires_at TIMESTAMPTZ,
     published_at TIMESTAMPTZ NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -32,11 +35,17 @@ ALTER TABLE public.articles
 ALTER TABLE public.articles
     ADD COLUMN IF NOT EXISTS is_local_haldwani BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE public.articles
+    ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE public.articles
+    ADD COLUMN IF NOT EXISTS is_featured BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE public.articles
     ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
 ALTER TABLE public.articles
     ADD COLUMN IF NOT EXISTS headline_hi TEXT;
 ALTER TABLE public.articles
     ADD COLUMN IF NOT EXISTS summary_hi TEXT;
+ALTER TABLE public.articles
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
 
 DO $$
 BEGIN
@@ -68,7 +77,15 @@ CREATE INDEX IF NOT EXISTS idx_articles_is_local_haldwani
     ON public.articles (is_local_haldwani)
     WHERE is_local_haldwani = true;
 
--- Row Level Security: public read-only, writes restricted to service_role
+CREATE INDEX IF NOT EXISTS idx_articles_is_hidden
+    ON public.articles (is_hidden)
+    WHERE is_hidden = false;
+
+CREATE INDEX IF NOT EXISTS idx_articles_is_featured
+    ON public.articles (is_featured)
+    WHERE is_featured = true;
+
+-- Row Level Security: public read-only (non-hidden only), writes restricted to service_role
 ALTER TABLE public.articles ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Allow public read access to articles" ON public.articles;
@@ -76,7 +93,7 @@ CREATE POLICY "Allow public read access to articles"
     ON public.articles
     FOR SELECT
     TO anon, authenticated
-    USING (true);
+    USING (is_hidden = false);
 
 -- Uttarakhand Govt Jobs & Exams
 CREATE TABLE IF NOT EXISTS public.govt_jobs (
@@ -98,13 +115,22 @@ CREATE TABLE IF NOT EXISTS public.govt_jobs (
     summary TEXT NOT NULL,
     apply_url TEXT NOT NULL UNIQUE,
     mirrored_pdf_url TEXT,
+    is_hidden BOOLEAN NOT NULL DEFAULT false,
+    is_pinned BOOLEAN NOT NULL DEFAULT false,
     published_at TIMESTAMPTZ NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- Migration helper for existing databases
 ALTER TABLE public.govt_jobs
     ADD COLUMN IF NOT EXISTS mirrored_pdf_url TEXT;
+ALTER TABLE public.govt_jobs
+    ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE public.govt_jobs
+    ADD COLUMN IF NOT EXISTS is_pinned BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE public.govt_jobs
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
 
 CREATE INDEX IF NOT EXISTS idx_govt_jobs_published_at_desc
     ON public.govt_jobs (published_at DESC);
@@ -115,6 +141,14 @@ CREATE INDEX IF NOT EXISTS idx_govt_jobs_update_type
 CREATE INDEX IF NOT EXISTS idx_govt_jobs_organization
     ON public.govt_jobs (organization);
 
+CREATE INDEX IF NOT EXISTS idx_govt_jobs_is_hidden
+    ON public.govt_jobs (is_hidden)
+    WHERE is_hidden = false;
+
+CREATE INDEX IF NOT EXISTS idx_govt_jobs_is_pinned
+    ON public.govt_jobs (is_pinned)
+    WHERE is_pinned = true;
+
 ALTER TABLE public.govt_jobs ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Allow public read access to govt_jobs" ON public.govt_jobs;
@@ -122,7 +156,7 @@ CREATE POLICY "Allow public read access to govt_jobs"
     ON public.govt_jobs
     FOR SELECT
     TO anon, authenticated
-    USING (true);
+    USING (is_hidden = false);
 
 -- Today in 60 Seconds bilingual daily brief
 CREATE TABLE IF NOT EXISTS public.daily_briefs (
@@ -189,3 +223,26 @@ CREATE TABLE IF NOT EXISTS public.subscribers (
 
 ALTER TABLE public.subscribers ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.subscribers FROM anon, authenticated;
+
+-- Site Settings (Breaking Banner & public feature flags; writes restricted to service_role)
+CREATE TABLE IF NOT EXISTS public.site_settings (
+    key TEXT PRIMARY KEY,
+    value JSONB NOT NULL DEFAULT '{}'::jsonb,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+INSERT INTO public.site_settings (key, value)
+VALUES (
+    'breaking_banner',
+    '{"enabled": false, "message_en": "", "message_hi": "", "link_url": "", "severity": "info", "expires_at": null}'::jsonb
+)
+ON CONFLICT (key) DO NOTHING;
+
+ALTER TABLE public.site_settings ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow public read access to breaking_banner" ON public.site_settings;
+CREATE POLICY "Allow public read access to breaking_banner"
+    ON public.site_settings
+    FOR SELECT
+    TO anon, authenticated
+    USING (key = 'breaking_banner');

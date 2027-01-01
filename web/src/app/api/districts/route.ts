@@ -61,6 +61,7 @@ export async function GET(request: Request) {
     const { data, error } = await supabase
       .from("articles")
       .select("district")
+      .eq("is_hidden", false)
       .or(`expires_at.is.null,expires_at.gt.${nowIso}`);
 
     if (error) {

@@ -8,7 +8,7 @@ import {
   LayoutGrid,
   RefreshCw,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import type { GovtJob, JobFilter, JobsApiResponse } from "@/lib/types";
 import { getDeadlineInfo, JobCard } from "./JobCard";
@@ -96,7 +96,7 @@ function JobsSkeleton() {
   );
 }
 
-export function JobsFeed() {
+export function JobsFeed({ banner }: { banner?: ReactNode } = {}) {
   const [activeType, setActiveType] = useState<JobFilter>("All");
   const [savedOnly, setSavedOnly] = useState(false);
   const [qualificationFilter, setQualificationFilter] =
@@ -225,6 +225,8 @@ export function JobsFeed() {
         onSearchChange={setSearchInput}
         searchPlaceholder="Search exams, UKPSC, UKSSSC..."
       />
+
+      {banner}
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">

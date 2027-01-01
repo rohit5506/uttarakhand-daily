@@ -221,10 +221,12 @@ export async function getAdminHealthSummary(): Promise<AdminHealthSummary> {
       supabase
         .from("articles")
         .select("id", { count: "exact", head: true })
+        .eq("is_hidden", false)
         .gt("expires_at", nowIso),
       supabase
         .from("govt_jobs")
-        .select("id", { count: "exact", head: true }),
+        .select("id", { count: "exact", head: true })
+        .eq("is_hidden", false),
       supabase
         .from("subscribers")
         .select("id", { count: "exact", head: true })

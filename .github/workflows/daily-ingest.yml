@@ -12,6 +12,16 @@ on:
     # Runs daily at 01:30 UTC (07:00 AM IST)
     - cron: '30 1 * * *'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Ingestion mode'
+        required: false
+        default: 'full'
+        type: choice
+        options:
+          - full
+          - jobs_only
+          - dry_run
 
 jobs:
   ingest:
@@ -70,4 +80,11 @@ jobs:
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           SMTP_FROM_NAME: ${{ vars.SMTP_FROM_NAME }}
-        run: python backend/main.py
+        run: |
+          if [ "${{ github.event.inputs.mode }}" = "jobs_only" ]; then
+            python backend/main.py --jobs-only
+          elif [ "${{ github.event.inputs.mode }}" = "dry_run" ]; then
+            python backend/main.py --dry-run
+          else
+            python backend/main.py
+          fi

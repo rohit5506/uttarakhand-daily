@@ -78,12 +78,23 @@ def sync_to_algolia(
         return 0
 
     objects: list[dict[str, Any]] = []
-    for article in articles or []:
-        objects.append(build_article_record(article))
-    for job in jobs or []:
-        objects.append(build_job_record(job))
+    hidden_object_ids: list[str] = []
 
-    if not objects:
+    for article in articles or []:
+        rec = build_article_record(article)
+        if article.get("is_hidden"):
+            hidden_object_ids.append(rec["objectID"])
+        else:
+            objects.append(rec)
+
+    for job in jobs or []:
+        rec = build_job_record(job)
+        if job.get("is_hidden"):
+            hidden_object_ids.append(rec["objectID"])
+        else:
+            objects.append(rec)
+
+    if not objects and not hidden_object_ids:
         logger.info("No records to sync to Algolia.")
         return 0
 
@@ -92,28 +103,37 @@ def sync_to_algolia(
 
         client = SearchClientSync(app_id, admin_key)
 
-        client.set_settings(
-            index_name=index_name,
-            index_settings={
-                "searchableAttributes": [
-                    "headline",
-                    "headline_hi",
-                    "title",
-                    "summary",
-                    "district",
-                    "organization",
-                    "category",
-                ],
-                "attributesForFaceting": [
-                    "record_type",
-                    "category",
-                    "district",
-                    "update_type",
-                ],
-            },
-        )
+        if objects:
+            client.set_settings(
+                index_name=index_name,
+                index_settings={
+                    "searchableAttributes": [
+                        "headline",
+                        "headline_hi",
+                        "title",
+                        "summary",
+                        "district",
+                        "organization",
+                        "category",
+                    ],
+                    "attributesForFaceting": [
+                        "record_type",
+                        "category",
+                        "district",
+                        "update_type",
+                    ],
+                },
+            )
+            client.save_objects(index_name=index_name, objects=objects)
 
-        client.save_objects(index_name=index_name, objects=objects)
+        if hidden_object_ids:
+            client.delete_objects(index_name=index_name, object_ids=hidden_object_ids)
+            logger.info(
+                "Removed %d hidden records from Algolia index '%s'.",
+                len(hidden_object_ids),
+                index_name,
+            )
+
         logger.info("Synced %d records to Algolia index '%s'.", len(objects), index_name)
         return len(objects)
     except Exception as exc:

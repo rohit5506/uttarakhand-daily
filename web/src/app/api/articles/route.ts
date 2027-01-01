@@ -148,7 +148,9 @@ export async function GET(request: NextRequest) {
       let dbQuery = supabase
         .from("articles")
         .select("*")
+        .eq("is_hidden", false)
         .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
+        .order("is_featured", { ascending: false })
         .order("published_at", { ascending: false })
         .limit(DEFAULT_LIMIT);
 
@@ -191,7 +193,9 @@ export async function GET(request: NextRequest) {
     let dbQuery = supabase
       .from("articles")
       .select("*")
+      .eq("is_hidden", false)
       .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
+      .order("is_featured", { ascending: false })
       .order("published_at", { ascending: false })
       .limit(DEFAULT_LIMIT);
 

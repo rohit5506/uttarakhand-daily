@@ -108,6 +108,8 @@ export async function GET(request: NextRequest) {
       let dbQuery = supabase
         .from("govt_jobs")
         .select("*")
+        .eq("is_hidden", false)
+        .order("is_pinned", { ascending: false })
         .order("published_at", { ascending: false })
         .limit(DEFAULT_LIMIT);
 
@@ -161,6 +163,8 @@ export async function GET(request: NextRequest) {
     let dbQuery = supabase
       .from("govt_jobs")
       .select("*")
+      .eq("is_hidden", false)
+      .order("is_pinned", { ascending: false })
       .order("published_at", { ascending: false })
       .limit(DEFAULT_LIMIT);
 

@@ -9,7 +9,7 @@ import {
   RefreshCw,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { captureEvent } from "@/lib/analytics";
 
@@ -32,7 +32,7 @@ import { WeatherStrip } from "./WeatherStrip";
 
 const HOME_GRID_PREVIEW_COUNT = 6;
 
-export function NewsFeed() {
+export function NewsFeed({ banner }: { banner?: ReactNode } = {}) {
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>("All");
   const [selectedDistrict, setSelectedDistrict] = useState<string | null>(null);
   const [districtCounts, setDistrictCounts] = useState<Record<string, number>>({});
@@ -119,7 +119,10 @@ export function NewsFeed() {
 
   const handleLangChange = (next: Lang) => {
     setLang(next);
-    if (typeof window !== "undefined") localStorage.setItem("uk_lang", next);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("uk_lang", next);
+      window.dispatchEvent(new CustomEvent("uk_lang_change", { detail: next }));
+    }
     captureEvent("language_toggled", { language: next });
   };
 
@@ -227,6 +230,8 @@ export function NewsFeed() {
         lang={lang}
         onLangChange={handleLangChange}
       />
+
+      {banner}
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
         <WeatherStrip lang={lang} />

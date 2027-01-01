@@ -1,6 +1,18 @@
 import type { Metadata } from "next";
-import { Activity, ArrowRight, Briefcase, Clock, Mail, Newspaper, ShieldCheck } from "lucide-react";
+import {
+  Activity,
+  ArrowRight,
+  Briefcase,
+  Clock,
+  FileEdit,
+  Mail,
+  Megaphone,
+  Newspaper,
+  ShieldCheck,
+} from "lucide-react";
 import Link from "next/link";
+
+import { AdminSyncCard } from "@/components/AdminSyncCard";
 
 import { requireAdminOrRedirect } from "@/lib/admin-auth";
 import { getAdminHealthSummary } from "@/lib/admin-health";
@@ -117,10 +129,12 @@ export default async function AdminOverviewPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <AdminSyncCard />
+
+      <div className="grid gap-4 md:grid-cols-3">
         <Link
           href="/admin/status"
-          className="group flex items-center justify-between rounded-2xl border border-stone-200 bg-white p-5 transition-colors hover:border-emerald-500 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-emerald-500"
+          className="group flex items-center justify-between rounded-2xl border border-stone-200 bg-white p-5 transition-colors hover:border-amber-500 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-amber-500"
         >
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
@@ -138,14 +152,45 @@ export default async function AdminOverviewPage() {
           <ArrowRight className="h-4 w-4 text-stone-400 transition-transform group-hover:translate-x-1 dark:text-zinc-500" />
         </Link>
 
-        <div className="rounded-2xl border border-dashed border-stone-300 bg-stone-50/70 p-5 dark:border-zinc-800 dark:bg-zinc-900/40">
-          <h2 className="font-semibold text-stone-700 dark:text-zinc-300">
-            Owner Tools (Coming Soon)
-          </h2>
-          <p className="mt-1 text-xs text-stone-500 dark:text-zinc-400">
-            Reserved for manual cache flush, featured story pinning, and editorial overrides.
-          </p>
-        </div>
+        <Link
+          href="/admin/banner"
+          className="group flex items-center justify-between rounded-2xl border border-stone-200 bg-white p-5 transition-colors hover:border-amber-500 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-amber-500"
+        >
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+              <Megaphone className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-semibold text-stone-900 dark:text-zinc-100">
+                Pinned Breaking Banner
+              </h2>
+              <p className="text-xs text-stone-500 dark:text-zinc-400">
+                Pin bilingual alerts below the navbar with auto-expiry.
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="h-4 w-4 text-stone-400 transition-transform group-hover:translate-x-1 dark:text-zinc-500" />
+        </Link>
+
+        <Link
+          href="/admin/content"
+          className="group flex items-center justify-between rounded-2xl border border-stone-200 bg-white p-5 transition-colors hover:border-amber-500 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-amber-500"
+        >
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-stone-100 text-stone-800 dark:bg-zinc-800 dark:text-zinc-200">
+              <FileEdit className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-semibold text-stone-900 dark:text-zinc-100">
+                Content Moderation
+              </h2>
+              <p className="text-xs text-stone-500 dark:text-zinc-400">
+                Hide, feature/pin, or quick-edit articles and govt jobs.
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="h-4 w-4 text-stone-400 transition-transform group-hover:translate-x-1 dark:text-zinc-500" />
+        </Link>
       </div>
     </div>
   );

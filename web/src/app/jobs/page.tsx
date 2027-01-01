@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { BreakingBanner } from "@/components/BreakingBanner";
 import { JobsFeed } from "@/components/JobsFeed";
 
 export const metadata: Metadata = {
@@ -9,5 +10,5 @@ export const metadata: Metadata = {
 };
 
 export default function JobsPage() {
-  return <JobsFeed />;
+  return <JobsFeed banner={<BreakingBanner />} />;
 }
