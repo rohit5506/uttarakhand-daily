@@ -20,6 +20,7 @@ import { BreakingBanner } from "@/components/BreakingBanner";
 import { JobApplicationTracker } from "@/components/JobApplicationTracker";
 import { JobDetailActions } from "@/components/JobDetailActions";
 import { Navbar } from "@/components/Navbar";
+import { PushAlertsCard } from "@/components/PushAlertsCard";
 import {
   formatIndianDate,
   getDeadlineCountdown,
@@ -505,12 +506,13 @@ export default async function JobDetailPage({
 
         {/* Personal Tracker + Form Resizer Link Card */}
         <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-3">
-          <div className="md:col-span-2">
+          <div className="space-y-5 md:col-span-2">
             <JobApplicationTracker
               slug={slug}
               organization={job.organization}
               updateType={job.update_type}
             />
+            <PushAlertsCard compact />
           </div>
 
           <Link

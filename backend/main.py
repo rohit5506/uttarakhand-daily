@@ -44,6 +44,7 @@ from backend.processor import (
     process_articles,
     process_job_updates,
 )
+from backend.push_notifier import send_push_alerts
 from backend.search_sync import sync_to_algolia
 from backend.sources import get_default_sources
 from backend.sources.base import RawArticle
@@ -409,6 +410,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Force Gemini calls to fail so NVIDIA NIM / Groq / keyword failover can be tested locally.",
     )
+    parser.add_argument(
+        "--test-push",
+        action="store_true",
+        help="Send one sample Web Push alert to active push_subscriptions (or preview with --dry-run).",
+    )
     args = parser.parse_args(argv)
     if args.jobs_only:
         args.only = "jobs"
@@ -451,8 +457,15 @@ def main(argv: list[str] | None = None) -> int:
     algolia_records_synced = 0
     telegram_sent = False
     emails_sent = 0
+    push_sent = 0
+    push_cleaned = 0
     failed_sources: list[str] = []
     error_messages: list[str] = []
+
+    if args.test_push:
+        push_stats = send_push_alerts(dry_run=args.dry_run, test_push=True)
+        logger.info("Test push complete: %s", push_stats)
+        return 0
 
     try:
         if args.only in ("all", "news"):
@@ -537,6 +550,13 @@ def main(argv: list[str] | None = None) -> int:
                 daily_brief=daily_brief,
                 govt_jobs=govt_jobs,
             )
+
+        if args.dry_run:
+            send_push_alerts(new_jobs=govt_jobs, dry_run=True)
+        elif not had_error:
+            push_stats = send_push_alerts(new_jobs=govt_jobs, dry_run=False)
+            push_sent = int(push_stats.get("push_sent") or 0)
+            push_cleaned = int(push_stats.get("push_cleaned") or 0)
     except Exception as exc:
         unhandled_error = True
         had_error = True
@@ -576,6 +596,8 @@ def main(argv: list[str] | None = None) -> int:
             "algolia_records_synced": algolia_records_synced,
             "telegram_sent": telegram_sent,
             "emails_sent": emails_sent,
+            "push_sent": push_sent,
+            "push_cleaned": push_cleaned,
             "llm_usage": dict(llm_stats),
             "failed_sources": deduped_failed_sources,
             "error_summary": _sanitize_error_summary(error_messages),

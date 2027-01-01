@@ -28,6 +28,7 @@ export interface AdminHealthSummary {
   lastSyncedAt: string | null;
   activeArticlesCount: number;
   activeJobsCount: number;
+  activePushDevicesCount: number;
   subscribersSummary: {
     activeTotal: number;
     dailyBriefOptIns: number;
@@ -161,6 +162,7 @@ export async function getAdminHealthSummary(): Promise<AdminHealthSummary> {
         lastSyncedAt: previewRuns[0]?.started_at || null,
         activeArticlesCount: 38,
         activeJobsCount: 16,
+        activePushDevicesCount: 14,
         subscribersSummary: {
           activeTotal: 42,
           dailyBriefOptIns: 37,
@@ -183,6 +185,7 @@ export async function getAdminHealthSummary(): Promise<AdminHealthSummary> {
       lastSyncedAt: null,
       activeArticlesCount: 0,
       activeJobsCount: 0,
+      activePushDevicesCount: 0,
       subscribersSummary: {
         activeTotal: 0,
         dailyBriefOptIns: 0,
@@ -212,6 +215,7 @@ export async function getAdminHealthSummary(): Promise<AdminHealthSummary> {
       subTotalRes,
       subBriefRes,
       subJobsRes,
+      pushDevicesRes,
     ] = await Promise.all([
       supabase
         .from("pipeline_runs")
@@ -241,6 +245,10 @@ export async function getAdminHealthSummary(): Promise<AdminHealthSummary> {
         .select("id", { count: "exact", head: true })
         .eq("is_active", true)
         .eq("wants_govt_jobs", true),
+      supabase
+        .from("push_subscriptions")
+        .select("id", { count: "exact", head: true })
+        .eq("is_active", true),
     ]);
 
     const supabaseOk = !articlesCountRes.error && !jobsCountRes.error;
@@ -276,6 +284,7 @@ export async function getAdminHealthSummary(): Promise<AdminHealthSummary> {
       lastSyncedAt,
       activeArticlesCount: articlesCountRes.count ?? 0,
       activeJobsCount: jobsCountRes.count ?? 0,
+      activePushDevicesCount: pushDevicesRes.error ? 0 : (pushDevicesRes.count ?? 0),
       subscribersSummary: {
         activeTotal: subTotalRes.count ?? 0,
         dailyBriefOptIns: subBriefRes.count ?? 0,
@@ -303,6 +312,7 @@ export async function getAdminHealthSummary(): Promise<AdminHealthSummary> {
       lastSyncedAt: null,
       activeArticlesCount: 0,
       activeJobsCount: 0,
+      activePushDevicesCount: 0,
       subscribersSummary: {
         activeTotal: 0,
         dailyBriefOptIns: 0,

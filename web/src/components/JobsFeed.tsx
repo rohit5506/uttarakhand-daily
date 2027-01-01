@@ -25,6 +25,7 @@ import { JobFilterPills } from "./JobFilterPills";
 import { JobsCalendarView } from "./JobsCalendarView";
 import { Navbar } from "./Navbar";
 import { OfficialPortalsBar } from "./OfficialPortalsBar";
+import { PushAlertsCard } from "./PushAlertsCard";
 import { SubscribeCard } from "./SubscribeCard";
 
 const BOOKMARKS_KEY = "uk_daily_saved_jobs";
@@ -522,7 +523,10 @@ export function JobsFeed({ banner }: { banner?: ReactNode } = {}) {
           )
         )}
 
-        <SubscribeCard />
+        <div className="mt-8 space-y-5">
+          <PushAlertsCard />
+          <SubscribeCard />
+        </div>
       </main>
 
       <footer className="mt-16 border-t border-stone-200/80 py-8 text-center text-xs text-stone-500 dark:border-zinc-800/80 dark:text-zinc-500">
