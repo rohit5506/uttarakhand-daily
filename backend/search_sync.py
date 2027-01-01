@@ -27,6 +27,9 @@ def build_article_record(article: dict[str, Any]) -> dict[str, Any]:
     return {
         "objectID": f"article_{record_id}",
         "record_type": "news",
+        "slug": article.get("slug"),
+        "cluster_id": article.get("cluster_id"),
+        "topic_slug": article.get("topic_slug"),
         "headline": _clip(article.get("headline"), 260),
         "headline_hi": _clip(article.get("headline_hi"), 300) or None,
         "summary": _clip(article.get("summary"), _MAX_SUMMARY_LEN),

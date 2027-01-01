@@ -179,12 +179,16 @@ export async function generateMetadata({
 
   const baseUrl = getSiteBaseUrl();
   const canonicalUrl = `${baseUrl}/jobs/${encodeURIComponent(slug)}`;
+  const ogImageUrl = `${baseUrl}/api/og?type=job&slug=${encodeURIComponent(slug)}`;
   const description = `${job.organization} · ${job.update_type}${
     job.vacancies ? ` · ${job.vacancies}` : ""
-  }. ${job.summary}`.slice(0, 160);
+  }. ${job.summary}`
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 155);
 
   return {
-    title: `${job.title} | ShikharSetu`,
+    title: job.title,
     description,
     alternates: {
       canonical: canonicalUrl,
@@ -195,6 +199,21 @@ export async function generateMetadata({
       url: canonicalUrl,
       type: "article",
       siteName: "ShikharSetu",
+      images: [
+        {
+          url: ogImageUrl,
+          width: 1200,
+          height: 630,
+          type: "image/png",
+          alt: job.title,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: job.title,
+      description,
+      images: [ogImageUrl],
     },
   };
 }

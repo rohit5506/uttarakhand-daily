@@ -42,6 +42,7 @@ from backend.config import (
     get_nvidia_backup_model,
     get_nvidia_primary_model,
 )
+from backend.clustering import generate_article_slug, normalize_topic_slug
 from backend.sources.base import RawArticle
 from backend.sources.jobs_fetcher import RawJobUpdate, generate_job_slug
 
@@ -96,6 +97,13 @@ class ProcessedItem(BaseModel):
         description=(
             "If this article is a follow-up update to one of the active developing "
             "stories provided, set this to that story's exact `id`. Otherwise null."
+        ),
+    )
+    topic_slug: str | None = Field(
+        default=None,
+        description=(
+            "Optional short lowercase kebab-case thread slug ONLY for major ongoing "
+            "multi-day stories (e.g. 'haldwani-monsoon-2027' or 'ukpsc-pcs-2027'). Otherwise null."
         ),
     )
 
@@ -573,6 +581,8 @@ def _keyword_fallback_articles(batch: list[RawArticle]) -> list[dict[str, Any]]:
                 "district": district,
                 "source_name": raw.source_name,
                 "original_url": raw.original_url,
+                "slug": generate_article_slug(raw.headline.strip(), raw.original_url),
+                "topic_slug": None,
                 "image_url": raw.image_url or _fallback_image_for_category(category),
                 "original_language": raw.original_language,
                 "importance_tier": tier,
@@ -675,6 +685,10 @@ def process_articles(
                     "district": normalized_district,
                     "source_name": raw.source_name,
                     "original_url": raw.original_url,
+                    "slug": generate_article_slug(item.headline.strip(), raw.original_url),
+                    "topic_slug": normalize_topic_slug(item.topic_slug)
+                    if tier in ("developing", "major")
+                    else None,
                     "image_url": image_url,
                     "original_language": raw.original_language,
                     "importance_tier": tier,

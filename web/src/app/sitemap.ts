@@ -36,23 +36,49 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   try {
     const supabase = getSupabaseClient();
-    const { data, error } = await supabase
-      .from("govt_jobs")
-      .select("slug, updated_at, published_at")
-      .eq("is_hidden", false)
-      .not("slug", "is", null)
-      .order("updated_at", { ascending: false })
-      .limit(1000);
+    const [jobsRes, newsRes] = await Promise.all([
+      supabase
+        .from("govt_jobs")
+        .select("slug, updated_at, published_at")
+        .eq("is_hidden", false)
+        .not("slug", "is", null)
+        .order("updated_at", { ascending: false })
+        .limit(1000),
+      supabase
+        .from("articles")
+        .select("slug, updated_at, published_at")
+        .eq("is_hidden", false)
+        .not("slug", "is", null)
+        .order("published_at", { ascending: false })
+        .limit(1000),
+    ]);
 
-    if (error || !data) return entries;
-
-    for (const row of data) {
+    for (const row of jobsRes.data ?? []) {
       const slug = typeof row.slug === "string" ? row.slug.trim() : "";
       if (!slug) continue;
 
       const rawModified = row.updated_at || row.published_at || null;
       const entry: MetadataRoute.Sitemap[number] = {
         url: `${baseUrl}/jobs/${encodeURIComponent(slug)}`,
+      };
+
+      if (typeof rawModified === "string" && rawModified) {
+        const parsed = new Date(rawModified);
+        if (!Number.isNaN(parsed.getTime())) {
+          entry.lastModified = parsed;
+        }
+      }
+
+      entries.push(entry);
+    }
+
+    for (const row of newsRes.data ?? []) {
+      const slug = typeof row.slug === "string" ? row.slug.trim() : "";
+      if (!slug) continue;
+
+      const rawModified = row.updated_at || row.published_at || null;
+      const entry: MetadataRoute.Sitemap[number] = {
+        url: `${baseUrl}/news/${encodeURIComponent(slug)}`,
       };
 
       if (typeof rawModified === "string" && rawModified) {

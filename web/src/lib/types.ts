@@ -32,11 +32,15 @@ export type ImportanceTier = "developing" | "major" | "routine";
 
 export interface Article {
   id: string;
+  slug?: string | null;
+  cluster_id?: string | null;
+  topic_slug?: string | null;
   headline: string;
   summary: string;
   category: ArticleCategory;
   district: string;
   source_name: string;
+  author_name?: string | null;
   original_url: string;
   image_url: string | null;
   original_language: "en" | "hi";
@@ -44,8 +48,11 @@ export interface Article {
   summary_hi?: string | null;
   importance_tier?: ImportanceTier;
   is_local_haldwani?: boolean;
+  is_hidden?: boolean;
+  is_featured?: boolean;
   expires_at?: string | null;
   published_at: string;
+  updated_at?: string;
   created_at: string;
 }
 

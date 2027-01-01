@@ -4,6 +4,7 @@ import { ChevronDown, ChevronUp, Sparkles } from "lucide-react";
 import { useState } from "react";
 
 import type { DailyBrief, Lang } from "@/lib/types";
+import { AudioBriefPlayer } from "./AudioBriefPlayer";
 
 interface DailyBriefCardProps {
   brief: DailyBrief | null;
@@ -60,17 +61,26 @@ export function DailyBriefCard({ brief, lang }: DailyBriefCardProps) {
       </button>
 
       {expanded && (
-        <ul className="space-y-2 border-t border-emerald-200/60 px-5 py-4 text-sm leading-relaxed text-stone-700 dark:border-emerald-900/40 dark:text-zinc-300">
-          {bullets.map((bullet, idx) => (
-            <li key={idx} className="flex items-start gap-2.5">
-              <span
-                className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600 dark:bg-emerald-400"
-                aria-hidden="true"
-              />
-              <span>{bullet}</span>
-            </li>
-          ))}
-        </ul>
+        <div className="space-y-3 border-t border-emerald-200/60 px-5 py-4 dark:border-emerald-900/40">
+          <AudioBriefPlayer
+            itemsEn={brief.bullets_en ?? []}
+            itemsHi={brief.bullets_hi ?? []}
+            initialLang={lang}
+            label={lang === "hi" ? "सुनें · 60 सेकंड" : "Listen · 60 sec"}
+            compact
+          />
+          <ul className="space-y-2 text-sm leading-relaxed text-stone-700 dark:text-zinc-300">
+            {bullets.map((bullet, idx) => (
+              <li key={idx} className="flex items-start gap-2.5">
+                <span
+                  className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600 dark:bg-emerald-400"
+                  aria-hidden="true"
+                />
+                <span>{bullet}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   );

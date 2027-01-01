@@ -12,7 +12,11 @@ CREATE TABLE IF NOT EXISTS public.articles (
     ),
     district TEXT NOT NULL DEFAULT 'Statewide',
     source_name TEXT NOT NULL,
+    author_name TEXT,
     original_url TEXT NOT NULL UNIQUE,
+    slug TEXT NOT NULL UNIQUE,
+    cluster_id TEXT,
+    topic_slug TEXT,
     image_url TEXT,
     original_language TEXT NOT NULL CHECK (original_language IN ('en', 'hi')),
     headline_hi TEXT,
@@ -45,7 +49,44 @@ ALTER TABLE public.articles
 ALTER TABLE public.articles
     ADD COLUMN IF NOT EXISTS summary_hi TEXT;
 ALTER TABLE public.articles
+    ADD COLUMN IF NOT EXISTS slug TEXT;
+ALTER TABLE public.articles
+    ADD COLUMN IF NOT EXISTS cluster_id TEXT;
+ALTER TABLE public.articles
+    ADD COLUMN IF NOT EXISTS topic_slug TEXT;
+ALTER TABLE public.articles
+    ADD COLUMN IF NOT EXISTS author_name TEXT;
+ALTER TABLE public.articles
     ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+
+UPDATE public.articles
+SET slug = COALESCE(
+    NULLIF(
+        trim(both '-' FROM regexp_replace(
+            lower(left(coalesce(headline, 'news'), 72)),
+            '[^a-z0-9]+',
+            '-',
+            'g'
+        )),
+        ''
+    ),
+    'uk-news'
+) || '-' || left(md5(id::text), 8)
+WHERE slug IS NULL OR slug = '';
+
+ALTER TABLE public.articles
+    ALTER COLUMN slug SET NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_articles_slug_unique
+    ON public.articles (slug);
+
+CREATE INDEX IF NOT EXISTS idx_articles_cluster_id
+    ON public.articles (cluster_id)
+    WHERE cluster_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_articles_topic_slug
+    ON public.articles (topic_slug)
+    WHERE topic_slug IS NOT NULL;
 
 DO $$
 BEGIN

@@ -18,6 +18,7 @@ import re
 import sys
 
 from backend.cache import invalidate_jobs_cache, invalidate_news_and_brief_cache
+from backend.clustering import cluster_articles
 from backend.config import MAX_ARTICLES_PER_RUN, MAX_JOBS_PER_RUN, get_sentry_dsn
 from backend.db import (
     get_active_developing_articles,
@@ -150,6 +151,19 @@ def run_ingestion(
             "failed_sources": failed_sources,
         }
 
+    existing_for_clustering = (
+        get_recent_articles_for_search(limit=60) if not dry_run else []
+    )
+    cluster_summary = cluster_articles(
+        processed, existing_articles=existing_for_clustering
+    )
+    logger.info(
+        "[Clustering] %d articles -> %d story clusters (%d multi-source groups).",
+        cluster_summary["total_articles"],
+        cluster_summary["total_clusters"],
+        cluster_summary["multi_source_groups"],
+    )
+
     daily_brief = (
         generate_daily_brief(
             processed,
@@ -172,6 +186,11 @@ def run_ingestion(
                     "articles": processed,
                     "developing_updates": developing_updates,
                     "daily_brief": daily_brief,
+                    "clustering_summary": (
+                        f"{cluster_summary['total_articles']} articles -> "
+                        f"{cluster_summary['total_clusters']} story clusters "
+                        f"({cluster_summary['multi_source_groups']} multi-source groups)"
+                    ),
                     "dry_run_r2_thumbnails_to_upload": len(r2_image_candidates),
                 },
                 ensure_ascii=False,

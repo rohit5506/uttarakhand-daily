@@ -26,6 +26,9 @@ type ContentFilter = "all" | "visible" | "hidden" | "featured";
 
 interface AdminArticleRow {
   id: string;
+  slug?: string | null;
+  cluster_id?: string | null;
+  topic_slug?: string | null;
   headline: string;
   headline_hi?: string | null;
   summary: string;
@@ -424,6 +427,8 @@ function QuickEditModal({
     isArticle ? a.category : "Local"
   );
   const [district, setDistrict] = useState(isArticle ? a.district : "Statewide");
+  const [topicSlug, setTopicSlug] = useState(isArticle ? a.topic_slug || "" : "");
+  const [clusterId, setClusterId] = useState(isArticle ? a.cluster_id || "" : "");
   const [organization, setOrganization] = useState(isArticle ? "" : j.organization);
   const [updateType, setUpdateType] = useState<JobUpdateType>(
     isArticle ? "Vacancy" : j.update_type
@@ -469,6 +474,8 @@ function QuickEditModal({
         summary_hi: summaryHi.trim() || null,
         category,
         district,
+        topic_slug: topicSlug.trim().toLowerCase() || null,
+        cluster_id: clusterId.trim() || null,
       });
     } else {
       const parseAge = (raw: string): number | null => {
@@ -606,6 +613,33 @@ function QuickEditModal({
                       </option>
                     ))}
                   </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block font-semibold text-stone-700 dark:text-zinc-300">
+                    Topic Slug (optional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="haldwani-monsoon-2027"
+                    value={topicSlug}
+                    onChange={(e) => setTopicSlug(e.target.value)}
+                    className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-stone-700 dark:text-zinc-300">
+                    Cluster ID (optional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="cls_..."
+                    value={clusterId}
+                    onChange={(e) => setClusterId(e.target.value)}
+                    className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  />
                 </div>
               </div>
             </>

@@ -55,9 +55,10 @@ def upsert_articles(records: list[dict[str, Any]]) -> int:
         return 0
 
     client = _create_supabase_client()
+    # Preserve existing rows' stable slugs, cluster_id, topic_slug, and /admin overrides
     response = (
         client.table("articles")
-        .upsert(records, on_conflict="original_url")
+        .upsert(records, on_conflict="original_url", ignore_duplicates=True)
         .execute()
     )
     count = len(response.data or [])
@@ -173,8 +174,8 @@ def get_recent_articles_for_search(limit: int = 100) -> list[dict[str, Any]]:
         response = (
             client.table("articles")
             .select(
-                "id,headline,headline_hi,summary,category,district,"
-                "source_name,original_url,image_url,published_at,is_hidden"
+                "id,slug,cluster_id,topic_slug,headline,headline_hi,summary,category,district,"
+                "source_name,author_name,original_url,image_url,published_at,is_hidden"
             )
             .order("published_at", desc=True)
             .limit(limit)

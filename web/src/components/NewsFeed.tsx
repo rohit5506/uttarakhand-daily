@@ -12,6 +12,7 @@ import {
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { captureEvent } from "@/lib/analytics";
+import { groupArticlesByCluster } from "@/lib/news-utils";
 
 import type {
   Article,
@@ -20,17 +21,22 @@ import type {
   DailyBrief,
   Lang,
 } from "@/lib/types";
-import { ArticleGrid, FeedSkeleton } from "./ArticleGrid";
-import { ArticleModal } from "./ArticleModal";
+import { FeedSkeleton } from "./ArticleGrid";
 import { SubscribeCard } from "./SubscribeCard";
 import { CategoryPills } from "./CategoryPills";
 import { DailyBriefCard } from "./DailyBriefCard";
-import { HeroCard } from "./HeroCard";
+import {
+  EditorialBentoGrid,
+  type FontScale,
+  type ReadingLangMode,
+} from "./EditorialBentoGrid";
 import { Navbar } from "./Navbar";
 import { UttarakhandMap } from "./UttarakhandMap";
 import { WeatherStrip } from "./WeatherStrip";
 
-const HOME_GRID_PREVIEW_COUNT = 6;
+const HOME_GRID_PREVIEW_COUNT = 9;
+const READING_MODE_KEY = "shikharsetu_reading_mode";
+const FONT_SCALE_KEY = "shikharsetu_font_scale";
 
 export function NewsFeed({ banner }: { banner?: ReactNode } = {}) {
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>("All");
@@ -48,7 +54,8 @@ export function NewsFeed({ banner }: { banner?: ReactNode } = {}) {
   const [showAllOnHome, setShowAllOnHome] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedArticle, setSelectedArticle] = useState<Article | null>(null);
+  const [readingMode, setReadingMode] = useState<ReadingLangMode>("en");
+  const [fontScale, setFontScale] = useState<FontScale>("base");
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -114,16 +121,48 @@ export function NewsFeed({ banner }: { banner?: ReactNode } = {}) {
 
   useEffect(() => {
     const stored = typeof window !== "undefined" ? localStorage.getItem("uk_lang") : null;
-    if (stored === "hi" || stored === "en") setLang(stored);
+    if (stored === "hi" || stored === "en") {
+      setLang(stored);
+      setReadingMode(stored);
+    }
+    const storedMode =
+      typeof window !== "undefined" ? localStorage.getItem(READING_MODE_KEY) : null;
+    if (storedMode === "en" || storedMode === "hi" || storedMode === "both") {
+      setReadingMode(storedMode);
+    }
+    const storedScale =
+      typeof window !== "undefined" ? localStorage.getItem(FONT_SCALE_KEY) : null;
+    if (storedScale === "sm" || storedScale === "base" || storedScale === "lg") {
+      setFontScale(storedScale);
+    }
   }, []);
 
   const handleLangChange = (next: Lang) => {
     setLang(next);
+    setReadingMode(next);
     if (typeof window !== "undefined") {
       localStorage.setItem("uk_lang", next);
+      localStorage.setItem(READING_MODE_KEY, next);
       window.dispatchEvent(new CustomEvent("uk_lang_change", { detail: next }));
     }
     captureEvent("language_toggled", { language: next });
+  };
+
+  const handleReadingModeChange = (mode: ReadingLangMode) => {
+    setReadingMode(mode);
+    if (typeof window !== "undefined") {
+      localStorage.setItem(READING_MODE_KEY, mode);
+    }
+  };
+
+  const handleFontScaleStep = (dir: -1 | 1) => {
+    const order: FontScale[] = ["sm", "base", "lg"];
+    const next =
+      order[Math.max(0, Math.min(order.length - 1, order.indexOf(fontScale) + dir))];
+    setFontScale(next);
+    if (typeof window !== "undefined") {
+      localStorage.setItem(FONT_SCALE_KEY, next);
+    }
   };
 
   useEffect(() => {
@@ -188,37 +227,21 @@ export function NewsFeed({ banner }: { banner?: ReactNode } = {}) {
       return { heroArticle: null, gridArticles: [], hiddenCount: 0 };
     }
 
-    // Prefer a developing or major story with a real image for the Hero slot.
-    const isRealImage = (url: string | null) =>
-      Boolean(url) && !url!.startsWith("/fallbacks/");
-    const priorityHeroIdx = articles.findIndex(
-      (a) =>
-        (a.importance_tier === "developing" || a.importance_tier === "major") &&
-        isRealImage(a.image_url)
-    );
-    const anyRealImageIdx = articles.findIndex((a) => isRealImage(a.image_url));
-    const chosenHeroIdx =
-      priorityHeroIdx >= 0
-        ? priorityHeroIdx
-        : anyRealImageIdx >= 0
-          ? anyRealImageIdx
-          : 0;
-    const hero = articles[chosenHeroIdx];
-    const rest = articles.filter((_, idx) => idx !== chosenHeroIdx);
+    const clustered = groupArticlesByCluster(articles);
 
     const shouldTrimHome =
       activeCategory === "All" &&
       !debouncedQuery &&
       !selectedDistrict &&
       !showAllOnHome;
-    const visibleGrid = shouldTrimHome
-      ? rest.slice(0, HOME_GRID_PREVIEW_COUNT)
-      : rest;
+    const visibleClusters = shouldTrimHome
+      ? clustered.slice(0, HOME_GRID_PREVIEW_COUNT)
+      : clustered;
 
     return {
-      heroArticle: hero,
-      gridArticles: visibleGrid,
-      hiddenCount: rest.length - visibleGrid.length,
+      heroArticle: visibleClusters[0] ?? null,
+      gridArticles: visibleClusters,
+      hiddenCount: Math.max(0, clustered.length - visibleClusters.length),
     };
   }, [articles, activeCategory, debouncedQuery, selectedDistrict, showAllOnHome]);
 
@@ -249,13 +272,62 @@ export function NewsFeed({ banner }: { banner?: ReactNode } = {}) {
             onSelect={handleCategoryChange}
             counts={allArticlesCountByCategory}
           />
-          {!loading && !error && debouncedQuery && (
-            <p className="shrink-0 text-xs font-medium text-stone-500 dark:text-zinc-400">
-              {articles.length}{" "}
-              {articles.length === 1 ? "result" : "results"} for &ldquo;
-              {debouncedQuery}&rdquo;
-            </p>
-          )}
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {/* Slim Reading Comfort Controls */}
+            <div
+              role="group"
+              aria-label="Summary reading mode"
+              className="inline-flex items-center rounded-full border border-stone-200 bg-white p-0.5 text-[11px] font-semibold dark:border-zinc-800 dark:bg-zinc-900"
+            >
+              {(
+                [
+                  { id: "en", label: "EN" },
+                  { id: "hi", label: "हिंदी" },
+                  { id: "both", label: "Both" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => handleReadingModeChange(opt.id)}
+                  className={`rounded-full px-2 py-0.5 transition-colors ${
+                    readingMode === opt.id
+                      ? "bg-zinc-900 text-stone-50 dark:bg-amber-500 dark:text-zinc-950"
+                      : "text-stone-600 hover:text-stone-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <div className="inline-flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => handleFontScaleStep(-1)}
+                disabled={fontScale === "sm"}
+                aria-label="Decrease font size"
+                className="rounded-lg border border-stone-200 bg-white px-2 py-0.5 text-[11px] font-bold text-stone-700 disabled:opacity-40 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+              >
+                A-
+              </button>
+              <button
+                type="button"
+                onClick={() => handleFontScaleStep(1)}
+                disabled={fontScale === "lg"}
+                aria-label="Increase font size"
+                className="rounded-lg border border-stone-200 bg-white px-2 py-0.5 text-[11px] font-bold text-stone-700 disabled:opacity-40 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+              >
+                A+
+              </button>
+            </div>
+            {!loading && !error && debouncedQuery && (
+              <p className="text-xs font-medium text-stone-500 dark:text-zinc-400">
+                {articles.length}{" "}
+                {articles.length === 1 ? "result" : "results"} for &ldquo;
+                {debouncedQuery}&rdquo;
+              </p>
+            )}
+          </div>
         </div>
 
         {/* Collapsible Explore by District bar in the middle */}
@@ -370,21 +442,16 @@ export function NewsFeed({ banner }: { banner?: ReactNode } = {}) {
 
         {!loading && !error && heroArticle && (
           <div className="space-y-10">
-            <HeroCard
-              article={heroArticle}
-              onSelect={setSelectedArticle}
-              lang={lang}
-            />
-            <ArticleGrid
+            <EditorialBentoGrid
               articles={gridArticles}
-              onSelectArticle={setSelectedArticle}
-              lang={lang}
+              readingMode={readingMode}
+              fontScale={fontScale}
             />
 
             {activeCategory === "All" &&
               !debouncedQuery &&
               !selectedDistrict &&
-              articles.length > HOME_GRID_PREVIEW_COUNT + 1 && (
+              (hiddenCount > 0 || showAllOnHome) && (
                 <div className="flex justify-center pt-2">
                   <button
                     type="button"
@@ -417,12 +484,6 @@ export function NewsFeed({ banner }: { banner?: ReactNode } = {}) {
           job alerts, travel &amp; education across all 13 districts.
         </div>
       </footer>
-
-      <ArticleModal
-        article={selectedArticle}
-        onClose={() => setSelectedArticle(null)}
-        lang={lang}
-      />
     </div>
   );
 }

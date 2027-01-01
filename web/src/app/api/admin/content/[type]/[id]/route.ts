@@ -23,6 +23,14 @@ const articlePatchSchema = z
     summary_hi: z.string().trim().max(1200).nullable().optional(),
     category: z.enum(CATEGORIES).optional(),
     district: z.string().trim().min(1).max(60).optional(),
+    topic_slug: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9-]+$/)
+      .max(60)
+      .nullable()
+      .optional(),
+    cluster_id: z.string().trim().max(60).nullable().optional(),
   })
   .strict();
 
@@ -128,6 +136,9 @@ async function syncAlgoliaChange(
         : {
             objectID,
             record_type: "news",
+            slug: row.slug ?? null,
+            cluster_id: row.cluster_id ?? null,
+            topic_slug: row.topic_slug ?? null,
             headline: String(row.headline || "").slice(0, 260),
             headline_hi: row.headline_hi
               ? String(row.headline_hi).slice(0, 300)
@@ -214,6 +225,9 @@ export async function PATCH(
   revalidatePath("/jobs");
   if (type === "jobs" && typeof data.slug === "string" && data.slug) {
     revalidatePath(`/jobs/${data.slug}`);
+  }
+  if (type === "articles" && typeof data.slug === "string" && data.slug) {
+    revalidatePath(`/news/${data.slug}`);
   }
   revalidatePath("/sitemap.xml");
 

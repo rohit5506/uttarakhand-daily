@@ -98,9 +98,14 @@ function AlgoliaHitList({ onClose }: { onClose: () => void }) {
         const tag = isJob
           ? hit.organization || hit.update_type || "Govt Job"
           : hit.district || hit.category || "Uttarakhand";
-        const internalJobHref =
-          isJob && hit.slug ? `/jobs/${encodeURIComponent(hit.slug)}` : null;
-        const href = internalJobHref || safeExternalUrl(hit.url);
+        const internalHref = isJob
+          ? hit.slug
+            ? `/jobs/${encodeURIComponent(hit.slug)}`
+            : null
+          : hit.slug
+            ? `/news/${encodeURIComponent(hit.slug)}`
+            : null;
+        const href = internalHref || safeExternalUrl(hit.url);
 
         const rowBody = (
           <>
@@ -143,9 +148,9 @@ function AlgoliaHitList({ onClose }: { onClose: () => void }) {
 
         return (
           <li key={hit.objectID}>
-            {internalJobHref ? (
+            {internalHref ? (
               <Link
-                href={internalJobHref}
+                href={internalHref}
                 onClick={onClose}
                 className="group flex items-start justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-stone-50 dark:hover:bg-zinc-800/60"
               >
@@ -206,6 +211,7 @@ function SupabaseFallbackSearch({
           combined.push({
             id: `article_${a.id}`,
             record_type: "news",
+            slug: a.slug ?? null,
             title: a.headline,
             summary: a.summary,
             tag: a.district,
@@ -271,9 +277,12 @@ function SupabaseFallbackSearch({
           <ul className="divide-y divide-stone-100 dark:divide-zinc-800">
             {results.map((item) => {
               const isJob = item.record_type === "job";
-              const internalJobHref =
-                isJob && item.slug
+              const internalHref = isJob
+                ? item.slug
                   ? `/jobs/${encodeURIComponent(item.slug)}`
+                  : null
+                : item.slug
+                  ? `/news/${encodeURIComponent(item.slug)}`
                   : null;
               const rowBody = (
                 <>
@@ -309,9 +318,9 @@ function SupabaseFallbackSearch({
               );
               return (
                 <li key={item.id}>
-                  {internalJobHref ? (
+                  {internalHref ? (
                     <Link
-                      href={internalJobHref}
+                      href={internalHref}
                       onClick={onClose}
                       className="group flex items-start justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-stone-50 dark:hover:bg-zinc-800/60"
                     >
