@@ -1,6 +1,6 @@
-# Uttarakhand Daily — User Guide
+# ShikharSetu (शिखरसेतु) — User Guide
 
-Welcome to **Uttarakhand Daily** — a calm, fast, clutter-free news and government jobs portal built for readers across all **13 districts of Uttarakhand**.
+Welcome to **ShikharSetu (शिखरसेतु)** — an independent, calm, bilingual portal built for readers across all **13 districts of Uttarakhand** covering regional news, government job alerts, travel updates, and education resources.
 
 - **Website:** [https://uttarakhand-daily.vercel.app](https://uttarakhand-daily.vercel.app)
 - **Morning Telegram Alerts:** `@uttarakhand_daily_alerts_bot`
@@ -9,128 +9,79 @@ Welcome to **Uttarakhand Daily** — a calm, fast, clutter-free news and governm
 
 ## 1. Reading the News (`/`)
 
-### Live Weather Strip
-At the very top of the homepage, a slim bar shows the current temperature and weather conditions for:
-- **Haldwani**
-- **Nainital**
-- **Dehradun**
+### Breaking Announcement Banner
+When urgent regional alerts or important updates are pinned by the editorial team, a color-coded banner appears right below the navigation bar:
+- **Info** (Teal), **Warning** (Amber), or **Urgent** (Crimson).
+- Automatically switches between **English** and **Hindi** based on your language setting.
+- Click the **×** button to dismiss it for your current session (if a new alert is published later, it will appear automatically).
 
-Weather updates automatically every 30 minutes.
+### Live Weather Strip
+At the top of the homepage, a slim bar shows live temperature and weather conditions for **Haldwani**, **Nainital**, and **Dehradun**, refreshed every 30 minutes.
 
 ### Today in 60 Seconds
-Right below the weather strip is the **morning brief** — 4 to 5 short bullet points covering the biggest developments in Uttarakhand today.
-- Click the header to **collapse or expand** the brief whenever you want more screen space.
-- It automatically switches between **English** and **Hindi** when you use the language toggle.
+Right below the weather strip is the **morning brief** — 4 to 5 concise bullet points covering Uttarakhand's biggest developments today.
+- Click the header to **collapse or expand** it anytime.
+- Switches automatically between **English** and **Hindi** with the language toggle.
 
 ### Category Filters & `Haldwani Local`
-Use the pill bar to focus on what matters to you:
-- **All** — Shows a clean, curated homepage (1 Featured Hero + 6 top stories, with a **View more stories** button below).
+- **All** — Curated homepage (1 Featured Hero + 6 top stories, with **View more stories** below).
 - **Haldwani Local** — Stories covering Haldwani, Kathgodam, Nainital, Bhimtal, Kaladhungi, Ramnagar, and Rudrapur.
-- **Government**, **Good News**, **Alerts**, **Development**, **Local** — Shows all active stories in that category.
+- **Government**, **Good News**, **Alerts**, **Development**, **Local** — All active stories in that category.
 
-### Story Badges
-- **Developing** *(pulsing dot)* — An ongoing, multi-day major story (like weather warnings or statewide strikes) that stays updated for 7 days.
+### Story Badges & Detail Modal
+- **Developing** *(pulsing dot)* — Ongoing multi-day major story kept updated for 7 days.
 - **Major** — High-impact news of the day.
-- Routine news stays clean with no extra badge.
-
-### Reading Full Stories
-Click any news card to open the **Article Detail Modal** showing the larger photo, district/category badges, publish time (IST), and a 2-sentence summary. Click **"Read full article on [Publisher]"** to open the original publisher's website in a new tab.
+- Click any card to open the **Article Detail Modal** with the full photo, district/category badges, publish time (IST), 2-sentence summary, and a **"Read full article"** link to the original publisher.
 
 ---
 
 ## 2. Interactive 13-District Map
 
 Right below the category pills is the expandable **"Explore by District"** bar:
-1. Tap **Expand Map** to open the interactive map of Uttarakhand showing all **13 districts** across **Garhwal** and **Kumaon** (works on both desktop and mobile phones!).
-2. Each district shows its name and live active story count — darker emerald shading means more active news.
-3. **Tap any district** (e.g., *Nainital* or *Dehradun*) to filter the feed to that district.
-4. A clear **"Showing news for [District] • Clear Filter"** banner appears above the stories so you can return to all news in one tap.
+1. Tap **Expand Map** to open the interactive map of all **13 Uttarakhand districts** across **Garhwal** and **Kumaon** (works cleanly on both desktop and mobile).
+2. Each district shows its name and live active story count.
+3. **Tap any district** (e.g., *Nainital* or *Dehradun*) to filter stories for that district, and tap **Clear Filter** to return to all news.
 
 ---
 
-## 3. Switching Language (`EN | हिंदी`)
+## 3. Language (`EN | हिंदी`) & Theme (`Light | Dark`)
 
-Click **`EN`** or **`हिंदी`** in the top navigation bar to switch:
-- News headlines and summaries
-- The **"Today in 60 Seconds"** morning brief
-- Weather city names and map headings
-
-Your choice is saved automatically in your browser for your next visit. *(If an older story doesn't have a Hindi translation yet, it displays in English cleanly.)*
+- **Language Switch:** Click **`EN`** or **`हिंदी`** in the top navbar to switch the **ShikharSetu / शिखरसेतु** title, Breaking Banner, weather labels, 60-Second Brief, map headings, and article headlines/summaries. Saved automatically in your browser.
+- **Light & Dark Mode:** Tap the **Sun / Moon** icon in the top-right corner of the navbar to switch themes anytime.
 
 ---
 
-## 4. Light Mode & Dark Mode
+## 4. Instant Global Search (`Ctrl+K` / `⌘K`)
 
-Tap the **Sun / Moon** icon in the top-right corner of the navbar to switch between **Light Mode** and **Dark Mode**. By default, the site respects your phone or laptop's system setting and remembers your choice.
-
----
-
-## 5. Instant Global Search (`Ctrl+K` / `⌘K`)
-
-Search across **both News and Govt Jobs** in milliseconds — even with small spelling typos:
-1. Press **`Ctrl+K`** (Windows/Linux) or **`⌘K`** (Mac) — or click the **`⌘K`** button inside the navbar search bar.
-2. Filter results using the **All**, **News**, or **Govt Jobs** pills at the top of the search window.
-3. Matching words are highlighted as you type. Press **`Esc`** or click outside to close.
+Search across **both News and Govt Jobs** in milliseconds — even with spelling typos:
+1. Press **`Ctrl+K`** (Windows/Linux) or **`⌘K`** (Mac), or click the search bar / **`⌘K`** button in the navbar.
+2. Filter results with **All**, **News**, or **Govt Jobs**.
+3. Press **`Esc`** or click outside to close.
 
 ---
 
-## 6. Uttarakhand Govt Jobs & Exams (`/jobs`)
+## 5. Uttarakhand Govt Jobs & Exams (`/jobs`)
 
-Click **Govt Jobs** in the top navigation bar to track state recruitments, admit cards, results, answer keys, and syllabus notices.
-
-### Verified Official Portals
-A green bar at the top gives one-click direct access to official websites:
-- **UKSSSC** (`sssc.uk.gov.in`)
-- **UKPSC** (`psc.uk.gov.in`)
-- **Employment Portal** (`emp.uk.gov.in`)
-
-*(Always confirm final dates, eligibility, and official PDFs directly on the commission website.)*
-
-### Filters & Deadlines
-- **Update Type pills:** `All`, `Vacancy`, `Admit Card`, `Result`, `Answer Key`, `Syllabus / Notice`.
-- **Qualification dropdown:** `All`, `10th/12th`, `Graduate`, `Diploma/Tech`.
-- **Organization dropdown:** `All`, `UKPSC`, `UKSSSC`, `Police`, `High Court`, `Other`.
-- **Countdown badges:** Jobs closing within 5 days show a red **`Closes today` / `Closes in X days`** badge.
-- **Expired jobs:** Hidden by default — check **Show Expired** if you want to browse older deadlines.
-
-### Saving / Bookmaking Jobs (No Login Needed)
-- Tap the **Bookmark icon** on any job card or calendar item to save it locally in your browser.
-- Tap **`Saved Jobs (N)`** to view only your bookmarked jobs.
-
-### Cards View vs. Calendar View
-Use the switcher at the top right of `/jobs`:
-- **Cards** — Grid view with vacancies, qualification, summary, and deadline box.
-- **Calendar** — Clean chronological timeline sorted by **upcoming deadline** (`last_date`), with undated notices listed underneath.
-
-### Mirror PDF (Fast)
-When an official recruitment notification links directly to a `.pdf` file and has been backed up, a **`Mirror PDF (Fast)`** button appears next to **`View / Apply →`** so you can still read the PDF even if the government website is slow or down.
+Click **Govt Jobs** in the top navigation bar to track state recruitments, admit cards, results, answer keys, and syllabus notices:
+- **Verified Official Portals Bar:** Quick links to **UKSSSC**, **UKPSC**, and the **Uttarakhand Employment Portal**.
+- **Filters & Countdown Badges:** Filter by update type (`Vacancy`, `Admit Card`, `Result`, `Answer Key`, `Syllabus / Notice`), Qualification (`10th/12th`, `Graduate`, `Diploma/Tech`), Organization, and toggle **Show Expired**. Jobs closing within 5 days show a **`Closes in X days`** badge.
+- **Bookmarks (`Saved Jobs`):** Tap the bookmark icon on any job card to save it locally in your browser without creating an account.
+- **Cards ↔ Calendar View:** Switch between **Cards** and **Calendar** to view upcoming deadlines chronologically.
+- **Mirror PDF (Fast):** When an official `.pdf` notice is mirrored, click **Mirror PDF (Fast)** to open it reliably even if the government portal is slow.
 
 ---
 
-## 7. Install UK Daily as a Phone App (PWA)
+## 6. Free Morning Email Digest & Job Alerts
 
-You can add **UK Daily** to your home screen for quick full-screen access:
-- **Android (Chrome):** Tap the **`Install`** button on the popup banner — or open the browser menu (`⋮`) → **Add to Home screen / Install app**.
-- **iPhone (Safari):** Tap the **Share** button → **Add to Home Screen** → **Add**.
-
-If you dismiss the install banner, it stays hidden on that device.
-
----
-
-## 8. Daily Morning Telegram Alerts
-
-**Uttarakhand Daily** sends an automatic morning digest every day around **7:00 AM IST** containing:
-- Today's 60-Second Brief highlights
-- Top 3 **Haldwani & Nearby** headlines
-- Newly posted **Govt Jobs / Exams**
-- A direct link to the live website
-
-Search **`@uttarakhand_daily_alerts_bot`** in Telegram to interact with the bot.
+Near the bottom of both `/` and `/jobs`, you can subscribe to free email alerts:
+1. Enter your email address.
+2. Choose **Daily 60-Second Brief**, **New Govt Job Alerts**, or both.
+3. Complete the quick **Cloudflare Turnstile** check and click **Subscribe Free**.
+4. Every email includes a **1-click Unsubscribe** link at the bottom so you can opt out anytime.
 
 ---
 
-## 9. Quick FAQ
+## 7. Install as an App (PWA) & Telegram Alerts
 
-- **Why do some older stories disappear?** Routine news expires after **48 hours** and major/developing stories expire after **7 days** so your feed always stays fresh.
-- **Do I need an account to save jobs or remember Dark Mode / Hindi?** No — bookmarks, language, and theme are all saved privately in your browser.
-- **How often is the news updated?** Automatically every morning at **7:00 AM IST** (and can be triggered manually anytime via GitHub Actions).
+- **Install ShikharSetu (PWA):** On mobile or desktop Chrome/Edge/Safari, tap **Install** on the bottom banner (or **Add to Home Screen** in your browser menu) to launch ShikharSetu like a native app.
+- **Telegram Bot (`@uttarakhand_daily_alerts_bot`):** Delivers the daily 60-Second Brief, top Haldwani & nearby headlines, and newly posted Govt Jobs every morning.
